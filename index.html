@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LOVE3D — Studio 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- SIDEBAR (Lado Direito) -->
+  <aside class="sidebar">
+    <!-- Cabeçalho -->
+    <div class="brand">
+      <div class="brand-logo">❤</div>
+      <div class="brand-text">
+        <strong>LOVE<span>3D</span></strong>
+        <small>Studio 3D</small>
+      </div>
+      <button class="theme-pill" id="btn-theme" title="Alternar tema Claro / Escuro">
+        <span class="t-light active">☀</span>
+        <span class="t-dark">☾</span>
+      </button>
+    </div>
+
+    <!-- Upload -->
+    <input type="file" id="file-input" accept=".stl,.obj,.3mf" hidden />
+    <div class="upload-box" id="upload-box" onclick="document.getElementById('file-input').click()">
+      <div class="up-icon">⇪</div>
+      <div>
+        <strong>Importar 3MF, OBJ ou STL</strong>
+        <small>Arraste aqui ou clique para abrir</small>
+      </div>
+    </div>
+
+    <div class="file-meta" id="file-meta">
+      <span id="file-size-info">Demo carregada</span>
+      <button type="button" class="link-btn" id="btn-reset-model">Redefinir</button>
+    </div>
+
+    <!-- Grade 3x3 — TODAS as ferramentas visíveis -->
+    <div class="tool-grid">
+      <button class="tool-card active" data-tool="color-split">
+        <span class="t-icon">◐</span>
+        <span class="t-label">Dividir por cor</span>
+      </button>
+      <button class="tool-card" data-tool="assemble">
+        <span class="t-icon">⇥⇤</span>
+        <span class="t-label">Montar peças</span>
+      </button>
+      <button class="tool-card" data-tool="printer">
+        <span class="t-icon">▦</span>
+        <span class="t-label">Impressora</span>
+      </button>
+      <button class="tool-card" data-tool="paint">
+        <span class="t-icon">🖌</span>
+        <span class="t-label">Pintar</span>
+      </button>
+      <button class="tool-card" data-tool="transform">
+        <span class="t-icon">⤢</span>
+        <span class="t-label">Tamanho</span>
+      </button>
+      <button class="tool-card" data-tool="repair">
+        <span class="t-icon">🛠</span>
+        <span class="t-label">Reparar</span>
+      </button>
+      <button class="tool-card" data-tool="connectors">
+        <span class="t-icon">🧩</span>
+        <span class="t-label">Conectores</span>
+      </button>
+      <button class="tool-card" data-tool="smooth">
+        <span class="t-icon">∿</span>
+        <span class="t-label">Suavizar</span>
+      </button>
+      <button class="tool-card" data-tool="cut">
+        <span class="t-icon">✂</span>
+        <span class="t-label">Editar malha</span>
+      </button>
+    </div>
+
+    <!-- Painel da ferramenta selecionada -->
+    <div class="tool-panel">
+
+      <!-- 1. DIVIDIR POR COR -->
+      <div class="tpanel" id="panel-color-split">
+        <h3>Dividir por cor</h3>
+        <button class="btn primary" id="btn-auto-color-split">✨ Separar todas as cores</button>
+
+        <div class="field" style="margin-top:12px;">
+          <label>Método de tampa</label>
+          <div class="cap-grid">
+            <div class="cap-opt active" data-cap="flat">
+              <span class="cap-icon">⬒</span>
+              <span>Plana</span>
+            </div>
+            <div class="cap-opt" data-cap="angled">
+              <span class="cap-icon">⬓</span>
+              <span>Chanfrada</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <span>Conectores automáticos</span>
+          <label class="switch"><input type="checkbox" id="toggle-auto-connectors" /><span class="slider"></span></label>
+        </div>
+
+        <div class="field" style="margin-top:8px;">
+          <label>Região selecionada</label>
+          <div class="selected-regions" id="selected-regions-box">Clique em uma peça no modelo 3D</div>
+        </div>
+
+        <div class="field">
+          <label>Corte manual</label>
+          <div class="manual-cut-grid">
+            <button type="button" class="mc-btn" data-mc="plane"><span>▱</span><span>Plano</span></button>
+            <button type="button" class="mc-btn" data-mc="line"><span>╱</span><span>Linha</span></button>
+            <button type="button" class="mc-btn" data-mc="curve"><span>∿</span><span>Curva</span></button>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <span>Dividir no lugar</span>
+          <label class="switch"><input type="checkbox" id="toggle-split-in-place" /><span class="slider"></span></label>
+        </div>
+      </div>
+
+      <!-- 2. MONTAR PEÇAS -->
+      <div class="tpanel" id="panel-assemble" style="display:none;">
+        <h3>Montar peças</h3>
+        <button class="btn primary" id="btn-assemble-all">⇥⇤ Montar automaticamente</button>
+        <button class="btn" id="btn-snap-faces">⧉ Encaixar faces de corte</button>
+        <button class="btn" id="btn-manual-assemble">✥ Montar à mão</button>
+        <div class="divider-label">Juntar / separar</div>
+        <button class="btn teal" id="btn-explode-toggle">↔ Vista explodida</button>
+      </div>
+
+      <!-- 3. AJUSTAR À IMPRESSORA -->
+      <div class="tpanel" id="panel-printer" style="display:none;">
+        <h3>Ajustar à impressora</h3>
+        <div class="field">
+          <label>Impressora</label>
+          <select id="printer-preset">
+            <option value="220,220,250">Ender 3 (220×220×250)</option>
+            <option value="256,256,256">Bambu A1 / P1 / X1 (256×256×256)</option>
+            <option value="180,180,180">Bambu A1 Mini (180×180×180)</option>
+            <option value="300,300,320">CR-10 (300×300×320)</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <div><label>Larg. X</label><input type="number" id="bed-x" value="220" min="50" /></div>
+          <div><label>Prof. Z</label><input type="number" id="bed-z" value="220" min="50" /></div>
+          <div><label>Alt. Y</label><input type="number" id="bed-y" value="250" min="50" /></div>
+        </div>
+        <div class="field">
+          <label>Margem (mm)</label>
+          <input type="number" id="bed-margin" value="5" min="1" />
+        </div>
+        <div class="toggle-row">
+          <span>Numerar faces cortadas</span>
+          <label class="switch"><input type="checkbox" id="toggle-number-faces" checked /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span>Conectores</span>
+          <label class="switch"><input type="checkbox" id="toggle-printer-conn" checked /><span class="slider"></span></label>
+        </div>
+        <div class="field">
+          <label>Área por conector (cm²)</label>
+          <input type="number" id="conn-area-cm2" value="40" min="5" />
+        </div>
+        <button class="btn primary" id="btn-arrange">▦ Distribuir na mesa</button>
+      </div>
+
+      <!-- 4. PINTAR -->
+      <div class="tpanel" id="panel-paint" style="display:none;">
+        <h3>Pintar modelo</h3>
+        <div class="field">
+          <label>Cor ativa</label>
+          <div class="color-swatches" id="color-swatches">
+            <button type="button" class="swatch" data-color="#ffffff" style="--swatch:#ffffff"></button>
+            <button type="button" class="swatch" data-color="#111118" style="--swatch:#111118"></button>
+            <button type="button" class="swatch" data-color="#8b8b96" style="--swatch:#8b8b96"></button>
+            <button type="button" class="swatch" data-color="#ef4444" style="--swatch:#ef4444"></button>
+            <button type="button" class="swatch" data-color="#f97316" style="--swatch:#f97316"></button>
+            <button type="button" class="swatch" data-color="#facc15" style="--swatch:#facc15"></button>
+            <button type="button" class="swatch" data-color="#22c55e" style="--swatch:#22c55e"></button>
+            <button type="button" class="swatch" data-color="#0ea5e9" style="--swatch:#0ea5e9"></button>
+            <button type="button" class="swatch" data-color="#312e81" style="--swatch:#312e81"></button>
+            <button type="button" class="swatch" data-color="#8b5cf6" style="--swatch:#8b5cf6"></button>
+            <button type="button" class="swatch active" data-color="#ec4899" style="--swatch:#ec4899"></button>
+            <button type="button" class="swatch" data-color="#78350f" style="--swatch:#78350f"></button>
+          </div>
+          <input type="color" id="paint-color" value="#ec4899" style="margin-top:8px;" />
+        </div>
+        <div class="field">
+          <label>Modo de pintura</label>
+          <div class="paint-mode-grid">
+            <button type="button" class="pm-btn active" data-pm="brush" title="Pincel">🖌</button>
+            <button type="button" class="pm-btn" data-pm="bucket" title="Balde">🪣</button>
+            <button type="button" class="pm-btn" data-pm="layers" title="Camadas">▤</button>
+            <button type="button" class="pm-btn" data-pm="smart" title="Smart">🧊</button>
+            <button type="button" class="pm-btn" data-pm="contrast" title="Contraste">◐</button>
+            <button type="button" class="pm-btn" data-pm="curve" title="Linha">∿</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Tamanho do pincel (mm) <span id="brush-size-val">3.00</span></label>
+          <input type="range" id="brush-size" min="0.5" max="20" step="0.5" value="3" />
+        </div>
+        <button class="btn primary" id="btn-apply-paint">Aplicar cor</button>
+      </div>
+
+      <!-- 5. TAMANHO E POSIÇÃO -->
+      <div class="tpanel" id="panel-transform" style="display:none;">
+        <h3>Tamanho e posição</h3>
+        <button class="btn primary" id="btn-plate-per-color">Uma placa por cor</button>
+        <button class="btn teal" id="btn-drop">Apoiar no chão (Y=0)</button>
+
+        <div class="field" style="margin-top:10px;">
+          <label>Espaço entre modelos (mm)</label>
+          <input type="number" id="model-gap" value="3" min="0" />
+        </div>
+
+        <div class="align-grid">
+          <button type="button" class="btn sm" id="btn-center" title="Centralizar">⊡</button>
+          <button type="button" class="btn sm" id="btn-align-x" title="Alinhar X">⫿</button>
+          <button type="button" class="btn sm" id="btn-dup" title="Duplicar">⧉</button>
+          <button type="button" class="btn sm" id="btn-scale-reset" title="Resetar">1:1</button>
+        </div>
+
+        <div class="field" style="margin-top:10px;">
+          <label>Escala (%)</label>
+          <input type="number" id="scale-pct" value="100" min="1" step="5" />
+        </div>
+
+        <div class="field-row">
+          <div><label>X</label><input type="number" id="dim-x" step="0.5" min="0.1" /></div>
+          <div><label>Y</label><input type="number" id="dim-y" step="0.5" min="0.1" /></div>
+          <div><label>Z</label><input type="number" id="dim-z" step="0.5" min="0.1" /></div>
+        </div>
+
+        <div class="toggle-row">
+          <span>Manter proporção</span>
+          <label class="switch"><input type="checkbox" id="lock-aspect" checked /><span class="slider"></span></label>
+        </div>
+
+        <div class="field-row" style="margin-top:6px;">
+          <div><label>Pos X</label><input type="number" id="pos-x" step="1" /></div>
+          <div><label>Pos Y</label><input type="number" id="pos-y" step="1" /></div>
+          <div><label>Pos Z</label><input type="number" id="pos-z" step="1" /></div>
+        </div>
+      </div>
+
+      <!-- 6. REPARAR E SIMPLIFICAR -->
+      <div class="tpanel" id="panel-repair" style="display:none;">
+        <h3>Reparar e simplificar</h3>
+        <div class="mesh-status" id="mesh-status-badge">Clique em analisar para verificar</div>
+        <div class="stat-list">
+          <div class="stat-row"><span>Triângulos</span><strong id="stat-tris">0</strong></div>
+          <div class="stat-row"><span>Arestas abertas</span><strong id="stat-open">0</strong></div>
+          <div class="stat-row"><span>Faces invertidas</span><strong id="stat-inv">0</strong></div>
+          <div class="stat-row"><span>Não manifold</span><strong id="stat-nm">0</strong></div>
+          <div class="stat-row"><span>Área zero</span><strong id="stat-zero">0</strong></div>
+          <div class="stat-row"><span>Peças soltas</span><strong id="stat-parts">0</strong></div>
+        </div>
+        <div class="toggle-row">
+          <span>Mostrar arestas abertas</span>
+          <label class="switch"><input type="checkbox" id="toggle-show-open" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span>Remover peças minúsculas</span>
+          <label class="switch"><input type="checkbox" id="toggle-remove-tiny" /><span class="slider"></span></label>
+        </div>
+        <button class="btn primary" id="btn-analyze">🔍 Analisar e reparar</button>
+        <div class="divider-label">Simplificar</div>
+        <div class="field">
+          <label>Triângulos a manter <span id="simplify-val">50%</span></label>
+          <input type="range" id="simplify-pct" min="10" max="100" step="5" value="50" />
+        </div>
+        <div class="simplify-preview"><strong id="simp-tris-preview">0 → 0</strong></div>
+        <button class="btn teal" id="btn-simplify">Simplificar malha</button>
+        <div class="field" style="margin-top:8px;">
+          <label>Densidade de voxels <span id="voxel-val">100%</span></label>
+          <input type="range" id="voxel-density" min="25" max="150" step="5" value="100" />
+        </div>
+      </div>
+
+      <!-- 7. CONECTORES 3D -->
+      <div class="tpanel" id="panel-connectors" style="display:none;">
+        <h3>Conectores 3D</h3>
+        <div class="field"><label>Peça A (pino macho)</label><select id="conn-part-a"></select></div>
+        <div class="field"><label>Peça B (cavidade)</label><select id="conn-part-b"></select></div>
+        <div class="field">
+          <label>Formato</label>
+          <div class="shape-grid">
+            <button type="button" class="shape-btn active" data-shape="cylinder">● Pino</button>
+            <button type="button" class="shape-btn" data-shape="box">■ Quad.</button>
+            <button type="button" class="shape-btn" data-shape="hex">⬡ Sext.</button>
+          </div>
+        </div>
+        <div class="field-row">
+          <div><label>Raio</label><input type="number" id="conn-radius" value="4" step="0.5" min="1" /></div>
+          <div><label>Altura</label><input type="number" id="conn-depth" value="14" step="1" min="2" /></div>
+          <div><label>Folga</label><input type="number" id="conn-tol" value="0.3" step="0.05" min="0" /></div>
+        </div>
+        <button class="btn primary" id="btn-apply-boolean-pin">🧩 Pino macho + cavidade</button>
+        <button class="btn teal" id="btn-auto-place-pins">✨ Criar 2 pinos alinhados</button>
+        <button class="btn" id="btn-add-connector">➕ Criar pino avulso</button>
+        <button class="btn" id="btn-tolerance-test">⚙ Teste de tolerância</button>
+      </div>
+
+      <!-- 8. SUAVIZAR BORDA -->
+      <div class="tpanel" id="panel-smooth" style="display:none;">
+        <h3>Suavizar borda</h3>
+        <div class="field">
+          <label>Alcance da área <span id="smooth-val">20%</span></label>
+          <input type="range" id="smooth-strength" min="5" max="80" step="5" value="20" />
+        </div>
+        <button class="btn primary" id="btn-apply-smooth">∿ Suavizar malha</button>
+      </div>
+
+      <!-- 9. EDITAR MALHA -->
+      <div class="tpanel" id="panel-cut" style="display:none;">
+        <h3>Editar malha (Corte)</h3>
+        <div class="field">
+          <label>Eixo do corte</label>
+          <select id="cut-axis">
+            <option value="y">Altura (Y)</option>
+            <option value="x">Lateral (X)</option>
+            <option value="z">Profundidade (Z)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Posição <span id="cut-pos-val">0 mm</span></label>
+          <input type="range" id="cut-pos" min="-150" max="150" value="0" step="0.5" />
+        </div>
+        <div class="field">
+          <label>Inclinação <span id="cut-tilt-val">0°</span></label>
+          <input type="range" id="cut-tilt" min="-60" max="60" value="0" step="1" />
+        </div>
+        <button class="btn primary" id="btn-execute-cut">✂ Executar corte</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ÁREA 3D (Lado Esquerdo) -->
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-group">
+        <div class="mode-pill">
+          <button class="btn sm active-mode" id="mode-translate" title="Mover (W)">✥ Mover</button>
+          <button class="btn sm" id="mode-rotate" title="Girar (E)">⟳ Girar</button>
+          <button class="btn sm" id="mode-scale" title="Escala (R)">⤢ Escala</button>
+        </div>
+        <button class="btn sm" id="btn-undo" disabled>↶</button>
+        <button class="btn sm" id="btn-redo" disabled>↷</button>
+        <button class="btn sm" id="btn-demo">🧊 Demo</button>
+      </div>
+      <div class="topbar-group">
+        <button class="btn sm" id="btn-export-stl">⬇ STL</button>
+        <button class="btn sm primary" id="btn-export-3mf">⬇ Exportar 3MF</button>
+      </div>
+    </header>
+
+    <main id="viewport">
+      <div id="toast" class="toast"></div>
+      <div class="hud"><strong>Controles:</strong> Clique para selecionar · W/E/R gizmo · Arraste fora para girar · Dir. mover · Scroll zoom</div>
+    </main>
+
+    <div class="parts-drawer">
+      <h4>Peças (<span id="parts-count">0</span>) <button class="btn sm" id="btn-dup-drawer" style="padding:2px 8px;">+</button></h4>
+      <div class="parts-list" id="parts-list"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+        "three-mesh-bvh": "https://unpkg.com/three-mesh-bvh@0.7.3/build/index.module.js",
+        "three-bvh-csg": "https://unpkg.com/three-bvh-csg@0.0.16/build/index.module.js"
+      }
+    }
+  </script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
