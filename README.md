@@ -1,4 +1,4 @@
-# LOVE3D — Studio 3d
+# LOVE3D — Studio Gamer & Romântico
 
 ## Como rodar no VS Code
 1. Extraia o ZIP e abra a pasta `love3d` no VS Code.

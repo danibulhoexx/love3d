@@ -6,373 +6,466 @@
   <title>LOVE3D — Studio 3D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- SIDEBAR (Lado Direito) -->
-  <aside class="sidebar">
-    <!-- Cabeçalho -->
+  <header class="topbar">
     <div class="brand">
-      <div class="brand-logo">❤</div>
-      <div class="brand-text">
-        <strong>LOVE<span>3D</span></strong>
-        <small>Studio 3D</small>
+      <div class="brand-icon">❤</div>
+      <div class="brand-text">LOVE<span>3D</span></div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-ws="studio">Studio</button>
+      <button class="tab" data-ws="ai">IA 3D</button>
+      <button class="tab" data-ws="split">Dividir &amp; Cortar</button>
+      <button class="tab" data-ws="print">Impressora</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button class="icon-btn" id="btn-undo" disabled title="Desfazer">↶</button>
+      <button class="icon-btn" id="btn-redo" disabled title="Refazer">↷</button>
+      <button class="pill-btn" id="btn-demo">Demo</button>
+      <button class="pill-btn" id="btn-export-stl">Exportar STL</button>
+      <button class="pill-btn primary" id="btn-export-3mf">Exportar 3MF</button>
+      <button class="icon-btn" id="btn-theme" title="Alternar tema">☾</button>
+    </div>
+  </header>
+
+  <div class="app-layout">
+    <section class="viewport-wrap">
+      <div class="floating-tools">
+        <button class="ftool active" id="mode-translate" title="Mover">✥ Mover</button>
+        <button class="ftool" id="mode-rotate" title="Girar">⟳ Girar</button>
+        <button class="ftool" id="mode-scale" title="Escala">⤢ Escala</button>
+        <span class="sep"></span>
+        <button class="ftool active" id="btn-view-solid">◼ Sólido</button>
+        <button class="ftool" id="btn-view-wire">▤ Malha</button>
+        <button class="ftool" id="btn-view-xray" title="Ver conectores internos (Raio-X)">◐ Raio-X</button>
+        <span class="sep"></span>
+        <button class="ftool" id="btn-focus-part" title="Dar zoom na peça selecionada">🔍 Focar</button>
+        <button class="ftool" id="btn-fit-cam" title="Enquadrar modelo">⌖ Enquadrar</button>
       </div>
-      <button class="theme-pill" id="btn-theme" title="Alternar tema Claro / Escuro">
-        <span class="t-light active">☀</span>
-        <span class="t-dark">☾</span>
-      </button>
-    </div>
 
-    <!-- Upload -->
-    <input type="file" id="file-input" accept=".stl,.obj,.3mf" hidden />
-    <div class="upload-box" id="upload-box" onclick="document.getElementById('file-input').click()">
-      <div class="up-icon">⇪</div>
-      <div>
-        <strong>Importar 3MF, OBJ ou STL</strong>
-        <small>Arraste aqui ou clique para abrir</small>
+      <div id="viewport">
+        <div id="toast" class="toast"></div>
       </div>
-    </div>
 
-    <div class="file-meta" id="file-meta">
-      <span id="file-size-info">Demo carregada</span>
-      <button type="button" class="link-btn" id="btn-reset-model">Redefinir</button>
-    </div>
+      <div class="parts-card">
+        <div class="parts-header">
+          <span>Peças (<strong id="parts-count">0</strong>)</span>
+          <button class="mini-add" id="btn-dup-drawer" title="Duplicar peça selecionada">+</button>
+        </div>
+        <div class="parts-list" id="parts-list"></div>
+      </div>
+    </section>
 
-    <!-- Grade 3x3 — TODAS as ferramentas visíveis -->
-    <div class="tool-grid">
-      <button class="tool-card active" data-tool="color-split">
-        <span class="t-icon">◐</span>
-        <span class="t-label">Dividir por cor</span>
-      </button>
-      <button class="tool-card" data-tool="assemble">
-        <span class="t-icon">⇥⇤</span>
-        <span class="t-label">Montar peças</span>
-      </button>
-      <button class="tool-card" data-tool="printer">
-        <span class="t-icon">▦</span>
-        <span class="t-label">Impressora</span>
-      </button>
-      <button class="tool-card" data-tool="paint">
-        <span class="t-icon">🖌</span>
-        <span class="t-label">Pintar</span>
-      </button>
-      <button class="tool-card" data-tool="transform">
-        <span class="t-icon">⤢</span>
-        <span class="t-label">Tamanho</span>
-      </button>
-      <button class="tool-card" data-tool="repair">
-        <span class="t-icon">🛠</span>
-        <span class="t-label">Reparar</span>
-      </button>
-      <button class="tool-card" data-tool="connectors">
-        <span class="t-icon">🧩</span>
-        <span class="t-label">Conectores</span>
-      </button>
-      <button class="tool-card" data-tool="smooth">
-        <span class="t-icon">∿</span>
-        <span class="t-label">Suavizar</span>
-      </button>
-      <button class="tool-card" data-tool="cut">
-        <span class="t-icon">✂</span>
-        <span class="t-label">Editar malha</span>
-      </button>
-    </div>
+    <aside class="sidebar">
+      <input type="file" id="file-input" accept=".stl,.obj,.3mf,.glb,.gltf" hidden />
+      <div class="upload-drop" id="upload-box">
+        <div class="upload-icon">↑</div>
+        <div class="upload-copy">
+          <strong>Enviar 3MF, OBJ, STL ou GLB</strong>
+          <small id="file-size-info">Arraste o arquivo ou clique aqui</small>
+        </div>
+      </div>
 
-    <!-- Painel da ferramenta selecionada -->
-    <div class="tool-panel">
+      <!-- ========== ABA 1: STUDIO ========== -->
+      <div class="ws-panel active" id="ws-studio">
+        <div class="subtools">
+          <button class="subtool active" data-tool="paint">🖌 Pintar</button>
+          <button class="subtool" data-tool="connectors">🧩 Conectores</button>
+          <button class="subtool" data-tool="transform">⤢ Tamanho</button>
+          <button class="subtool" data-tool="repair">🛠 Reparar</button>
+          <button class="subtool" data-tool="assemble">⇥⇤ Montar</button>
+        </div>
 
-      <!-- 1. DIVIDIR POR COR -->
-      <div class="tpanel" id="panel-color-split">
-        <h3>Dividir por cor</h3>
-        <button class="btn primary" id="btn-auto-color-split">✨ Separar todas as cores</button>
-
-        <div class="field" style="margin-top:12px;">
-          <label>Método de tampa</label>
-          <div class="cap-grid">
-            <div class="cap-opt active" data-cap="flat">
-              <span class="cap-icon">⬒</span>
-              <span>Plana</span>
+        <div class="panel-card" id="panel-paint">
+          <div class="card-title">Cor</div>
+          <div class="color-row">
+            <div class="swatches" id="color-swatches">
+              <button type="button" class="sw" data-color="#ffffff" style="background:#ffffff"></button>
+              <button type="button" class="sw" data-color="#18181b" style="background:#18181b"></button>
+              <button type="button" class="sw" data-color="#71717a" style="background:#71717a"></button>
+              <button type="button" class="sw" data-color="#ef4444" style="background:#ef4444"></button>
+              <button type="button" class="sw" data-color="#f97316" style="background:#f97316"></button>
+              <button type="button" class="sw" data-color="#eab308" style="background:#eab308"></button>
+              <button type="button" class="sw" data-color="#22c55e" style="background:#22c55e"></button>
+              <button type="button" class="sw" data-color="#0ea5e9" style="background:#0ea5e9"></button>
+              <button type="button" class="sw" data-color="#6366f1" style="background:#6366f1"></button>
+              <button type="button" class="sw" data-color="#a855f7" style="background:#a855f7"></button>
+              <button type="button" class="sw active" data-color="#f97316" style="background:#f97316"></button>
+              <button type="button" class="sw" data-color="#78350f" style="background:#78350f"></button>
             </div>
-            <div class="cap-opt" data-cap="angled">
-              <span class="cap-icon">⬓</span>
-              <span>Chanfrada</span>
+            <input type="color" id="paint-color" value="#f97316" title="Escolher cor" />
+          </div>
+
+          <div class="card-title" style="margin-top:14px;">Modo de pintura</div>
+          <div class="paint-grid">
+            <button type="button" class="p-mode active" data-pmode="brush"><span>🖌</span><small>Pincel</small></button>
+            <button type="button" class="p-mode" data-pmode="fill"><span>🪣</span><small>Preencher</small></button>
+            <button type="button" class="p-mode" data-pmode="height"><span>▤</span><small>Altura</small></button>
+            <button type="button" class="p-mode" data-pmode="smart"><span>◈</span><small>Inteligente</small></button>
+            <button type="button" class="p-mode" data-pmode="plusminus"><span>±</span><small>+/-</small></button>
+            <button type="button" class="p-mode" data-pmode="curve"><span>∿</span><small>Curva</small></button>
+          </div>
+
+          <div class="toggle-line" style="margin-top:10px;">
+            <span>Ativar pintura ao clicar/arrastar</span>
+            <label class="switch"><input type="checkbox" id="paint-active" checked /><span class="slider"></span></label>
+          </div>
+
+          <div class="field-inline">
+            <label>Tamanho do pincel [mm]</label>
+            <input type="number" id="brush-size-num" value="6" min="1" max="40" step="0.5" />
+          </div>
+          <input type="range" id="brush-size" min="1" max="40" step="0.5" value="6" />
+
+          <div class="card-title" style="margin-top:14px;">Suavizar borda</div>
+          <button class="btn soft" id="btn-smooth-edge">Suavizar borda</button>
+        </div>
+
+        <div class="panel-card" id="panel-connectors" style="display:none;">
+          <div class="card-title">Onde ficam os conectores</div>
+          <div class="two-grid">
+            <button type="button" class="opt-card" data-cplace="clicked"><span class="oc-icon">⌖</span><strong>Ponto clicado</strong></button>
+            <button type="button" class="opt-card active" data-cplace="auto"><span class="oc-icon">◉</span><strong>Auto</strong></button>
+          </div>
+
+          <div class="card-title" style="margin-top:14px;">Forma do conector</div>
+          <div class="three-grid">
+            <button type="button" class="shape-card" data-shape="cone" title="Cone">
+              <svg viewBox="0 0 48 32"><rect x="2" y="4" width="18" height="24" fill="none" stroke="currentColor" stroke-width="2"/><polygon points="20,9 36,16 20,23" fill="currentColor" opacity="0.25" stroke="currentColor" stroke-width="2"/></svg>
+              <small>Cone</small>
+            </button>
+            <button type="button" class="shape-card active" data-shape="cylinder" title="Cilindro">
+              <svg viewBox="0 0 48 32"><rect x="2" y="4" width="18" height="24" fill="none" stroke="currentColor" stroke-width="2"/><rect x="20" y="9" width="16" height="14" rx="3" fill="currentColor" opacity="0.25" stroke="currentColor" stroke-width="2"/></svg>
+              <small>Cilindro</small>
+            </button>
+            <button type="button" class="shape-card" data-shape="hex" title="Hexágono">
+              <svg viewBox="0 0 48 32"><rect x="2" y="4" width="18" height="24" fill="none" stroke="currentColor" stroke-width="2"/><polygon points="20,8 30,8 36,16 30,24 20,24" fill="currentColor" opacity="0.25" stroke="currentColor" stroke-width="2"/></svg>
+              <small>Hexágono</small>
+            </button>
+          </div>
+
+          <div class="card-title" style="margin-top:14px;">Método de conexão</div>
+          <div class="three-grid">
+            <button type="button" class="method-card active" data-method="plug"><strong>Pino + Furo</strong></button>
+            <button type="button" class="method-card" data-method="snap"><strong>Encaixe</strong></button>
+            <button type="button" class="method-card" data-method="dowel"><strong>Duplo Pino</strong></button>
+          </div>
+
+          <div class="field-inline" style="margin-top:12px;">
+            <label>Área do conector [%]</label>
+            <input type="number" id="conn-area-num" value="15" min="5" max="60" />
+          </div>
+          <input type="range" id="conn-area" min="5" max="60" value="15" />
+
+          <div class="field-inline" style="margin-top:10px;">
+            <label>Tolerância do conector [mm]</label>
+            <input type="number" id="conn-tol" value="0.3" step="0.05" min="0" max="2" />
+          </div>
+
+          <div class="row-2" style="margin-top:10px;">
+            <select id="conn-part-a"></select>
+            <select id="conn-part-b"></select>
+          </div>
+          <button class="btn primary" id="btn-apply-boolean-pin" style="margin-top:10px;">Aplicar conector CSG</button>
+          <button class="btn soft" id="btn-add-connector">Adicionar pino avulso</button>
+        </div>
+
+        <div class="panel-card" id="panel-transform" style="display:none;">
+          <div class="card-title">Tamanho</div>
+          <div class="field-inline">
+            <label>Escala [%]</label>
+            <input type="number" id="scale-pct" value="100" min="1" step="5" />
+          </div>
+          <div class="row-3">
+            <div class="axis-box x"><span>X</span><input type="number" id="dim-x" step="0.5" /></div>
+            <div class="axis-box y"><span>Y</span><input type="number" id="dim-y" step="0.5" /></div>
+            <div class="axis-box z"><span>Z</span><input type="number" id="dim-z" step="0.5" /></div>
+          </div>
+          <div class="toggle-line" style="margin-top:8px;">
+            <span>Todos os lados juntos</span>
+            <label class="switch"><input type="checkbox" id="lock-aspect" checked /><span class="slider"></span></label>
+          </div>
+          <button class="btn primary" id="btn-drop" style="margin-top:10px;">Apoiar na mesa (Y=0)</button>
+          <div class="row-3" style="margin-top:6px;">
+            <button class="btn soft" id="btn-center">Centralizar</button>
+            <button class="btn soft" id="btn-dup">Duplicar</button>
+            <button class="btn soft" id="btn-scale-reset">1:1</button>
+          </div>
+        </div>
+
+        <div class="panel-card" id="panel-repair" style="display:none;">
+          <div class="card-title">Verificação da malha</div>
+          <div class="status-pill" id="mesh-status-badge">Clique em verificar</div>
+          <div class="stats-box">
+            <div><span>Triângulos</span><strong id="stat-tris">—</strong></div>
+            <div><span>Furos</span><strong id="stat-open">—</strong></div>
+            <div><span>Faces invertidas</span><strong id="stat-inv">—</strong></div>
+            <div><span>Arestas não manifold</span><strong id="stat-nm">—</strong></div>
+            <div><span>Faces de área zero</span><strong id="stat-zero">—</strong></div>
+            <div><span>Peças soltas</span><strong id="stat-parts">—</strong></div>
+          </div>
+          <div class="toggle-line">
+            <span>Mostrar arestas abertas</span>
+            <label class="switch"><input type="checkbox" id="chk-open-edges" /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-line">
+            <span>Remover peças minúsculas</span>
+            <label class="switch"><input type="checkbox" id="chk-remove-tiny" /><span class="slider"></span></label>
+          </div>
+          <button class="btn primary" id="btn-analyze">Reparar automaticamente</button>
+
+          <div class="card-title" style="margin-top:14px;">Simplificar</div>
+          <div class="field-inline">
+            <label>Triângulos a manter [%]</label>
+            <input type="number" id="simplify-num" value="50" min="10" max="100" />
+          </div>
+          <input type="range" id="simplify-pct" min="10" max="100" value="50" />
+          <div class="stats-box" style="margin-top:8px;">
+            <div><span>Previsão</span><strong id="simp-tris-preview">—</strong></div>
+          </div>
+          <button class="btn soft" id="btn-simplify">Simplificar</button>
+
+          <div class="card-title" style="margin-top:14px;">Reconstrução da malha</div>
+          <div class="field-inline">
+            <label>Densidade de voxels [%]</label>
+            <input type="number" id="voxel-num" value="100" min="20" max="100" />
+          </div>
+          <input type="range" id="voxel-pct" min="20" max="100" value="100" />
+          <button class="btn soft" id="btn-voxel-remesh" style="margin-top:8px;">Reconstruir com voxels</button>
+        </div>
+
+        <div class="panel-card" id="panel-assemble" style="display:none;">
+          <div class="card-title">Montagem</div>
+          <button class="btn primary" id="btn-assemble-all">Montar automaticamente</button>
+          <button class="btn soft" id="btn-explode-toggle">Vista explodida</button>
+        </div>
+      </div>
+
+      <!-- ========== ABA 2: IA 3D ========== -->
+      <div class="ws-panel" id="ws-ai">
+        <div class="panel-card">
+          <div class="card-title">Texto → 3D (Local e Gratuito)</div>
+          <input type="text" id="ai-prompt" placeholder="Ex: coração, troféu, vaso, torre, engrenagem..." style="margin-bottom:8px;" />
+          <div class="row-2">
+            <select id="ai-preset">
+              <option value="heart">Coração 3D</option>
+              <option value="trophy">Troféu</option>
+              <option value="vase">Vaso</option>
+              <option value="tower">Torre</option>
+              <option value="gear">Engrenagem</option>
+              <option value="gem">Cristal</option>
+            </select>
+            <input type="number" id="ai-scale" value="60" min="10" max="200" />
+          </div>
+          <button class="btn primary" id="btn-ai-text-gen" style="margin-top:8px;">Gerar modelo 3D</button>
+
+          <div class="card-title" style="margin-top:16px;">Imagem → 3D (Relevo / Litofania)</div>
+          <input type="file" id="ai-img-input" accept="image/png,image/jpeg,image/webp" hidden />
+          <button class="btn soft" onclick="document.getElementById('ai-img-input').click()">Escolher imagem (PNG/JPG)</button>
+          <div class="row-2" style="margin-top:6px;">
+            <div><small>Profund. (mm)</small><input type="number" id="ai-img-depth" value="10" min="2" max="40" /></div>
+            <div><small>Resolução</small><input type="number" id="ai-img-res" value="48" min="16" max="96" step="8" /></div>
+          </div>
+
+          <div class="card-title" style="margin-top:16px;">Servidor Neural Local (Opcional)</div>
+          <input type="text" id="ai-endpoint" value="http://localhost:8000/generate" />
+          <button class="btn soft" id="btn-ai-server-gen" style="margin-top:8px;">Enviar p/ servidor local</button>
+        </div>
+      </div>
+
+      <!-- ========== ABA 3: DIVIDIR & CORTAR ========== -->
+      <div class="ws-panel" id="ws-split">
+        <div class="panel-card">
+          <div class="card-title">1. Como cortar</div>
+          <div class="two-grid">
+            <button type="button" class="opt-card active" data-splitmode="color"><span class="oc-icon">◐</span><strong>Área de cor</strong></button>
+            <button type="button" class="opt-card" data-splitmode="curve"><span class="oc-icon">∿</span><strong>Curva</strong></button>
+          </div>
+
+          <div id="split-color-box" style="margin-top:8px;">
+            <button class="btn soft" id="btn-auto-color-split">Separar todas as cores automaticamente</button>
+          </div>
+
+          <div id="split-curve-box" style="display:none; margin-top:8px;">
+            <div class="toggle-line">
+              <span>Suavizar a curva</span>
+              <label class="switch"><input type="checkbox" id="chk-smooth-curve" checked /><span class="slider"></span></label>
+            </div>
+            <div class="row-2" style="margin-top:6px;">
+              <button class="btn soft" id="btn-curve-clear">Limpar pontos</button>
+              <button class="btn primary" id="btn-curve-cut">Cortar pela curva</button>
+            </div>
+            <small style="display:block; margin-top:6px; color:var(--muted);">Clique no modelo 3D para adicionar os pontos da curva.</small>
+          </div>
+
+          <div class="card-title" style="margin-top:14px;">2. Face de corte</div>
+          <div class="two-grid">
+            <button type="button" class="opt-card active" data-cap="flat"><strong>Plana</strong></button>
+            <button type="button" class="opt-card" data-cap="socket"><strong>Encaixe</strong></button>
+          </div>
+
+          <div id="socket-options" style="display:none; margin-top:10px; padding-top:8px; border-top:1px solid var(--border);">
+            <div class="field-inline">
+              <label>Área de encaixe [%]</label>
+              <input type="number" id="sock-area-num" value="100" min="10" max="100" />
+            </div>
+            <input type="range" id="sock-area" min="10" max="100" value="100" />
+
+            <div class="field-inline" style="margin-top:8px;">
+              <label>Área do plano projetado [%]</label>
+              <input type="number" id="sock-proj-num" value="70" min="10" max="100" />
+            </div>
+            <input type="range" id="sock-proj" min="10" max="100" value="70" />
+
+            <div class="field-inline" style="margin-top:8px;">
+              <label>Profundidade [mm]</label>
+              <input type="number" id="sock-depth-num" value="1" min="0.5" max="15" step="0.5" />
+            </div>
+            <input type="range" id="sock-depth" min="0.5" max="15" step="0.5" value="1" />
+
+            <div class="toggle-line" style="margin-top:6px;">
+              <span>Folga de encaixe</span>
+              <label class="switch"><input type="checkbox" id="chk-sock-clearance" /><span class="slider"></span></label>
             </div>
           </div>
-        </div>
 
-        <div class="toggle-row">
-          <span>Conectores automáticos</span>
-          <label class="switch"><input type="checkbox" id="toggle-auto-connectors" /><span class="slider"></span></label>
-        </div>
-
-        <div class="field" style="margin-top:8px;">
-          <label>Região selecionada</label>
-          <div class="selected-regions" id="selected-regions-box">Clique em uma peça no modelo 3D</div>
-        </div>
-
-        <div class="field">
-          <label>Corte manual</label>
-          <div class="manual-cut-grid">
-            <button type="button" class="mc-btn" data-mc="plane"><span>▱</span><span>Plano</span></button>
-            <button type="button" class="mc-btn" data-mc="line"><span>╱</span><span>Linha</span></button>
-            <button type="button" class="mc-btn" data-mc="curve"><span>∿</span><span>Curva</span></button>
+          <div class="card-title" style="margin-top:14px;">3. Cortar por Plano / Esboço</div>
+          <div class="two-grid">
+            <button type="button" class="opt-card active" data-cuttool="plane"><strong>Plano</strong></button>
+            <button type="button" class="opt-card" data-cuttool="sketch"><strong>Esboço</strong></button>
           </div>
-        </div>
 
-        <div class="toggle-row">
-          <span>Dividir no lugar</span>
-          <label class="switch"><input type="checkbox" id="toggle-split-in-place" /><span class="slider"></span></label>
-        </div>
-      </div>
-
-      <!-- 2. MONTAR PEÇAS -->
-      <div class="tpanel" id="panel-assemble" style="display:none;">
-        <h3>Montar peças</h3>
-        <button class="btn primary" id="btn-assemble-all">⇥⇤ Montar automaticamente</button>
-        <button class="btn" id="btn-snap-faces">⧉ Encaixar faces de corte</button>
-        <button class="btn" id="btn-manual-assemble">✥ Montar à mão</button>
-        <div class="divider-label">Juntar / separar</div>
-        <button class="btn teal" id="btn-explode-toggle">↔ Vista explodida</button>
-      </div>
-
-      <!-- 3. AJUSTAR À IMPRESSORA -->
-      <div class="tpanel" id="panel-printer" style="display:none;">
-        <h3>Ajustar à impressora</h3>
-        <div class="field">
-          <label>Impressora</label>
-          <select id="printer-preset">
-            <option value="220,220,250">Ender 3 (220×220×250)</option>
-            <option value="256,256,256">Bambu A1 / P1 / X1 (256×256×256)</option>
-            <option value="180,180,180">Bambu A1 Mini (180×180×180)</option>
-            <option value="300,300,320">CR-10 (300×300×320)</option>
-          </select>
-        </div>
-        <div class="field-row">
-          <div><label>Larg. X</label><input type="number" id="bed-x" value="220" min="50" /></div>
-          <div><label>Prof. Z</label><input type="number" id="bed-z" value="220" min="50" /></div>
-          <div><label>Alt. Y</label><input type="number" id="bed-y" value="250" min="50" /></div>
-        </div>
-        <div class="field">
-          <label>Margem (mm)</label>
-          <input type="number" id="bed-margin" value="5" min="1" />
-        </div>
-        <div class="toggle-row">
-          <span>Numerar faces cortadas</span>
-          <label class="switch"><input type="checkbox" id="toggle-number-faces" checked /><span class="slider"></span></label>
-        </div>
-        <div class="toggle-row">
-          <span>Conectores</span>
-          <label class="switch"><input type="checkbox" id="toggle-printer-conn" checked /><span class="slider"></span></label>
-        </div>
-        <div class="field">
-          <label>Área por conector (cm²)</label>
-          <input type="number" id="conn-area-cm2" value="40" min="5" />
-        </div>
-        <button class="btn primary" id="btn-arrange">▦ Distribuir na mesa</button>
-      </div>
-
-      <!-- 4. PINTAR -->
-      <div class="tpanel" id="panel-paint" style="display:none;">
-        <h3>Pintar modelo</h3>
-        <div class="field">
-          <label>Cor ativa</label>
-          <div class="color-swatches" id="color-swatches">
-            <button type="button" class="swatch" data-color="#ffffff" style="--swatch:#ffffff"></button>
-            <button type="button" class="swatch" data-color="#111118" style="--swatch:#111118"></button>
-            <button type="button" class="swatch" data-color="#8b8b96" style="--swatch:#8b8b96"></button>
-            <button type="button" class="swatch" data-color="#ef4444" style="--swatch:#ef4444"></button>
-            <button type="button" class="swatch" data-color="#f97316" style="--swatch:#f97316"></button>
-            <button type="button" class="swatch" data-color="#facc15" style="--swatch:#facc15"></button>
-            <button type="button" class="swatch" data-color="#22c55e" style="--swatch:#22c55e"></button>
-            <button type="button" class="swatch" data-color="#0ea5e9" style="--swatch:#0ea5e9"></button>
-            <button type="button" class="swatch" data-color="#312e81" style="--swatch:#312e81"></button>
-            <button type="button" class="swatch" data-color="#8b5cf6" style="--swatch:#8b5cf6"></button>
-            <button type="button" class="swatch active" data-color="#ec4899" style="--swatch:#ec4899"></button>
-            <button type="button" class="swatch" data-color="#78350f" style="--swatch:#78350f"></button>
+          <div class="three-grid" style="margin-top:8px;">
+            <button type="button" class="axis-btn" data-axis="x">X</button>
+            <button type="button" class="axis-btn active" data-axis="y">Y</button>
+            <button type="button" class="axis-btn" data-axis="z">Z</button>
           </div>
-          <input type="color" id="paint-color" value="#ec4899" style="margin-top:8px;" />
-        </div>
-        <div class="field">
-          <label>Modo de pintura</label>
-          <div class="paint-mode-grid">
-            <button type="button" class="pm-btn active" data-pm="brush" title="Pincel">🖌</button>
-            <button type="button" class="pm-btn" data-pm="bucket" title="Balde">🪣</button>
-            <button type="button" class="pm-btn" data-pm="layers" title="Camadas">▤</button>
-            <button type="button" class="pm-btn" data-pm="smart" title="Smart">🧊</button>
-            <button type="button" class="pm-btn" data-pm="contrast" title="Contraste">◐</button>
-            <button type="button" class="pm-btn" data-pm="curve" title="Linha">∿</button>
+
+          <div class="field-inline" style="margin-top:10px;">
+            <label>Posição [%]</label>
+            <input type="number" id="cut-pos-num" value="0" min="-100" max="100" />
           </div>
-        </div>
-        <div class="field">
-          <label>Tamanho do pincel (mm) <span id="brush-size-val">3.00</span></label>
-          <input type="range" id="brush-size" min="0.5" max="20" step="0.5" value="3" />
-        </div>
-        <button class="btn primary" id="btn-apply-paint">Aplicar cor</button>
-      </div>
+          <input type="range" id="cut-pos" min="-100" max="100" value="0" step="1" />
 
-      <!-- 5. TAMANHO E POSIÇÃO -->
-      <div class="tpanel" id="panel-transform" style="display:none;">
-        <h3>Tamanho e posição</h3>
-        <button class="btn primary" id="btn-plate-per-color">Uma placa por cor</button>
-        <button class="btn teal" id="btn-drop">Apoiar no chão (Y=0)</button>
-
-        <div class="field" style="margin-top:10px;">
-          <label>Espaço entre modelos (mm)</label>
-          <input type="number" id="model-gap" value="3" min="0" />
-        </div>
-
-        <div class="align-grid">
-          <button type="button" class="btn sm" id="btn-center" title="Centralizar">⊡</button>
-          <button type="button" class="btn sm" id="btn-align-x" title="Alinhar X">⫿</button>
-          <button type="button" class="btn sm" id="btn-dup" title="Duplicar">⧉</button>
-          <button type="button" class="btn sm" id="btn-scale-reset" title="Resetar">1:1</button>
-        </div>
-
-        <div class="field" style="margin-top:10px;">
-          <label>Escala (%)</label>
-          <input type="number" id="scale-pct" value="100" min="1" step="5" />
-        </div>
-
-        <div class="field-row">
-          <div><label>X</label><input type="number" id="dim-x" step="0.5" min="0.1" /></div>
-          <div><label>Y</label><input type="number" id="dim-y" step="0.5" min="0.1" /></div>
-          <div><label>Z</label><input type="number" id="dim-z" step="0.5" min="0.1" /></div>
-        </div>
-
-        <div class="toggle-row">
-          <span>Manter proporção</span>
-          <label class="switch"><input type="checkbox" id="lock-aspect" checked /><span class="slider"></span></label>
-        </div>
-
-        <div class="field-row" style="margin-top:6px;">
-          <div><label>Pos X</label><input type="number" id="pos-x" step="1" /></div>
-          <div><label>Pos Y</label><input type="number" id="pos-y" step="1" /></div>
-          <div><label>Pos Z</label><input type="number" id="pos-z" step="1" /></div>
-        </div>
-      </div>
-
-      <!-- 6. REPARAR E SIMPLIFICAR -->
-      <div class="tpanel" id="panel-repair" style="display:none;">
-        <h3>Reparar e simplificar</h3>
-        <div class="mesh-status" id="mesh-status-badge">Clique em analisar para verificar</div>
-        <div class="stat-list">
-          <div class="stat-row"><span>Triângulos</span><strong id="stat-tris">0</strong></div>
-          <div class="stat-row"><span>Arestas abertas</span><strong id="stat-open">0</strong></div>
-          <div class="stat-row"><span>Faces invertidas</span><strong id="stat-inv">0</strong></div>
-          <div class="stat-row"><span>Não manifold</span><strong id="stat-nm">0</strong></div>
-          <div class="stat-row"><span>Área zero</span><strong id="stat-zero">0</strong></div>
-          <div class="stat-row"><span>Peças soltas</span><strong id="stat-parts">0</strong></div>
-        </div>
-        <div class="toggle-row">
-          <span>Mostrar arestas abertas</span>
-          <label class="switch"><input type="checkbox" id="toggle-show-open" /><span class="slider"></span></label>
-        </div>
-        <div class="toggle-row">
-          <span>Remover peças minúsculas</span>
-          <label class="switch"><input type="checkbox" id="toggle-remove-tiny" /><span class="slider"></span></label>
-        </div>
-        <button class="btn primary" id="btn-analyze">🔍 Analisar e reparar</button>
-        <div class="divider-label">Simplificar</div>
-        <div class="field">
-          <label>Triângulos a manter <span id="simplify-val">50%</span></label>
-          <input type="range" id="simplify-pct" min="10" max="100" step="5" value="50" />
-        </div>
-        <div class="simplify-preview"><strong id="simp-tris-preview">0 → 0</strong></div>
-        <button class="btn teal" id="btn-simplify">Simplificar malha</button>
-        <div class="field" style="margin-top:8px;">
-          <label>Densidade de voxels <span id="voxel-val">100%</span></label>
-          <input type="range" id="voxel-density" min="25" max="150" step="5" value="100" />
-        </div>
-      </div>
-
-      <!-- 7. CONECTORES 3D -->
-      <div class="tpanel" id="panel-connectors" style="display:none;">
-        <h3>Conectores 3D</h3>
-        <div class="field"><label>Peça A (pino macho)</label><select id="conn-part-a"></select></div>
-        <div class="field"><label>Peça B (cavidade)</label><select id="conn-part-b"></select></div>
-        <div class="field">
-          <label>Formato</label>
-          <div class="shape-grid">
-            <button type="button" class="shape-btn active" data-shape="cylinder">● Pino</button>
-            <button type="button" class="shape-btn" data-shape="box">■ Quad.</button>
-            <button type="button" class="shape-btn" data-shape="hex">⬡ Sext.</button>
+          <div class="field-inline" style="margin-top:8px;">
+            <label>Inclinação [°]</label>
+            <input type="number" id="cut-tilt-num" value="0" min="-60" max="60" />
           </div>
-        </div>
-        <div class="field-row">
-          <div><label>Raio</label><input type="number" id="conn-radius" value="4" step="0.5" min="1" /></div>
-          <div><label>Altura</label><input type="number" id="conn-depth" value="14" step="1" min="2" /></div>
-          <div><label>Folga</label><input type="number" id="conn-tol" value="0.3" step="0.05" min="0" /></div>
-        </div>
-        <button class="btn primary" id="btn-apply-boolean-pin">🧩 Pino macho + cavidade</button>
-        <button class="btn teal" id="btn-auto-place-pins">✨ Criar 2 pinos alinhados</button>
-        <button class="btn" id="btn-add-connector">➕ Criar pino avulso</button>
-        <button class="btn" id="btn-tolerance-test">⚙ Teste de tolerância</button>
-      </div>
-
-      <!-- 8. SUAVIZAR BORDA -->
-      <div class="tpanel" id="panel-smooth" style="display:none;">
-        <h3>Suavizar borda</h3>
-        <div class="field">
-          <label>Alcance da área <span id="smooth-val">20%</span></label>
-          <input type="range" id="smooth-strength" min="5" max="80" step="5" value="20" />
-        </div>
-        <button class="btn primary" id="btn-apply-smooth">∿ Suavizar malha</button>
-      </div>
-
-      <!-- 9. EDITAR MALHA -->
-      <div class="tpanel" id="panel-cut" style="display:none;">
-        <h3>Editar malha (Corte)</h3>
-        <div class="field">
-          <label>Eixo do corte</label>
-          <select id="cut-axis">
-            <option value="y">Altura (Y)</option>
-            <option value="x">Lateral (X)</option>
-            <option value="z">Profundidade (Z)</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Posição <span id="cut-pos-val">0 mm</span></label>
-          <input type="range" id="cut-pos" min="-150" max="150" value="0" step="0.5" />
-        </div>
-        <div class="field">
-          <label>Inclinação <span id="cut-tilt-val">0°</span></label>
           <input type="range" id="cut-tilt" min="-60" max="60" value="0" step="1" />
+
+          <div class="card-title" style="margin-top:14px;">Opções de divisão</div>
+          <div class="toggle-line">
+            <span>Dividir no lugar</span>
+            <label class="switch"><input type="checkbox" id="chk-split-inplace" /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-line">
+            <span>Adicionar conectores auto</span>
+            <label class="switch"><input type="checkbox" id="chk-split-conn" /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-line">
+            <span>Numerar as duas faces cortadas</span>
+            <label class="switch"><input type="checkbox" id="chk-num-faces" checked /><span class="slider"></span></label>
+          </div>
+          <button class="btn primary" id="btn-execute-cut" style="margin-top:8px;">Executar corte</button>
         </div>
-        <button class="btn primary" id="btn-execute-cut">✂ Executar corte</button>
       </div>
-    </div>
-  </aside>
 
-  <!-- ÁREA 3D (Lado Esquerdo) -->
-  <div class="main">
-    <header class="topbar">
-      <div class="topbar-group">
-        <div class="mode-pill">
-          <button class="btn sm active-mode" id="mode-translate" title="Mover (W)">✥ Mover</button>
-          <button class="btn sm" id="mode-rotate" title="Girar (E)">⟳ Girar</button>
-          <button class="btn sm" id="mode-scale" title="Escala (R)">⤢ Escala</button>
+      <!-- ========== ABA 4: IMPRESSORA ========== -->
+      <div class="ws-panel" id="ws-print">
+        <div class="panel-card">
+          <div class="card-title">Impressora e cópias</div>
+          <button class="btn primary" id="btn-plate-per-color">Uma placa por cor</button>
+          <button class="btn soft" id="btn-pick-face-support">Escolher face para apoiar</button>
+
+          <div class="card-title" style="margin-top:12px;">Impressora</div>
+          <select id="printer-preset">
+            <optgroup label="Bambu Lab">
+              <option value="180,180,180">Bambu Lab A1 Mini (180×180×180)</option>
+              <option value="256,256,256" selected>Bambu Lab A1 (256×256×256)</option>
+              <option value="256,256,256">Bambu Lab P1P / P1S (256×256×256)</option>
+              <option value="256,256,256">Bambu Lab X1C / X1E (256×256×256)</option>
+              <option value="350,320,325">Bambu Lab H2D (350×320×325)</option>
+            </optgroup>
+            <optgroup label="Creality">
+              <option value="220,220,250">Creality Ender 3 / V2 / V3 / S1 (220×220×250)</option>
+              <option value="300,300,340">Creality Ender 3 Max (300×300×340)</option>
+              <option value="220,220,300">Creality Ender 5 / S1 (220×220×300)</option>
+              <option value="350,350,400">Creality Ender 5 Plus (350×350×400)</option>
+              <option value="220,220,250">Creality K1 / K1C (220×220×250)</option>
+              <option value="300,300,300">Creality K1 Max (300×300×300)</option>
+              <option value="350,350,350">Creality K2 Plus (350×350×350)</option>
+              <option value="300,300,400">Creality CR-10 (300×300×400)</option>
+              <option value="260,260,300">Creality Hi (260×260×300)</option>
+            </optgroup>
+            <optgroup label="Prusa">
+              <option value="180,180,180">Prusa Mini+ (180×180×180)</option>
+              <option value="250,210,210">Prusa MK3S+ (250×210×210)</option>
+              <option value="250,210,220">Prusa MK4 / MK4S (250×210×220)</option>
+              <option value="250,220,270">Prusa Core One (250×220×270)</option>
+              <option value="360,360,360">Prusa XL (360×360×360)</option>
+            </optgroup>
+            <optgroup label="Anycubic">
+              <option value="220,220,250">Anycubic Kobra 2 / Neo / Pro (220×220×250)</option>
+              <option value="320,320,400">Anycubic Kobra 2 Plus (320×320×400)</option>
+              <option value="420,420,500">Anycubic Kobra 2 Max (420×420×500)</option>
+              <option value="250,250,260">Anycubic Kobra 3 (250×250×260)</option>
+              <option value="250,250,250">Anycubic Kobra S1 (250×250×250)</option>
+              <option value="400,400,450">Anycubic Chiron (400×400×450)</option>
+            </optgroup>
+            <optgroup label="Elegoo">
+              <option value="225,225,265">Elegoo Neptune 4 / Pro (225×225×265)</option>
+              <option value="320,320,385">Elegoo Neptune 4 Plus (320×320×385)</option>
+              <option value="420,420,480">Elegoo Neptune 4 Max (420×420×480)</option>
+              <option value="256,256,256">Elegoo Centauri Carbon (256×256×256)</option>
+              <option value="218,122,220">Elegoo Saturn 4 Ultra (Resina 218×122×220)</option>
+            </optgroup>
+            <optgroup label="Voron / RatRig">
+              <option value="120,120,120">Voron 0.2 (120×120×120)</option>
+              <option value="250,250,250">Voron 2.4 / Trident 250 (250×250×250)</option>
+              <option value="300,300,300">Voron 2.4 / Trident 300 (300×300×300)</option>
+              <option value="350,350,350">Voron 2.4 / Trident 350 (350×350×350)</option>
+              <option value="400,400,400">RatRig V-Core 4 400 (400×400×400)</option>
+              <option value="500,500,500">RatRig V-Core 4 500 (500×500×500)</option>
+            </optgroup>
+            <optgroup label="FlashForge / QIDI / Sovol / Outras">
+              <option value="220,220,220">FlashForge Adventurer 5M / Pro (220×220×220)</option>
+              <option value="245,245,240">QIDI Q1 Pro (245×245×240)</option>
+              <option value="305,305,280">QIDI Plus4 (305×305×280)</option>
+              <option value="325,325,315">QIDI X-Max 3 (325×325×315)</option>
+              <option value="220,220,250">Sovol SV06 / SV07 (220×220×250)</option>
+              <option value="350,350,345">Sovol SV08 (350×350×345)</option>
+              <option value="300,300,400">Artillery Sidewinder X2 / X4 Plus (300×300×400)</option>
+              <option value="400,400,400">Snapmaker Artisan (400×400×400)</option>
+              <option value="330,240,300">UltiMaker S5 / S7 (330×240×300)</option>
+            </optgroup>
+          </select>
+
+          <div class="field-inline" style="margin-top:10px;">
+            <label>Espaço entre modelos [mm]</label>
+            <input type="number" id="bed-gap" value="3" min="1" max="50" />
+          </div>
+          <div class="field-inline">
+            <label>Margem [mm]</label>
+            <input type="number" id="bed-margin" value="5" min="1" max="50" />
+          </div>
+          <div class="field-inline">
+            <label>Área de corte por conector [cm²]</label>
+            <input type="number" id="cut-area-cm2" value="40" min="5" max="500" />
+          </div>
+
+          <button class="btn primary" id="btn-arrange" style="margin-top:8px;">Distribuir na mesa</button>
+          <div class="row-2" style="margin-top:6px;">
+            <button class="btn soft" id="btn-export-stl-2">Exportar STL</button>
+            <button class="btn soft" id="btn-export-3mf-2">Exportar 3MF</button>
+          </div>
         </div>
-        <button class="btn sm" id="btn-undo" disabled>↶</button>
-        <button class="btn sm" id="btn-redo" disabled>↷</button>
-        <button class="btn sm" id="btn-demo">🧊 Demo</button>
       </div>
-      <div class="topbar-group">
-        <button class="btn sm" id="btn-export-stl">⬇ STL</button>
-        <button class="btn sm primary" id="btn-export-3mf">⬇ Exportar 3MF</button>
-      </div>
-    </header>
-
-    <main id="viewport">
-      <div id="toast" class="toast"></div>
-      <div class="hud"><strong>Controles:</strong> Clique para selecionar · W/E/R gizmo · Arraste fora para girar · Dir. mover · Scroll zoom</div>
-    </main>
-
-    <div class="parts-drawer">
-      <h4>Peças (<span id="parts-count">0</span>) <button class="btn sm" id="btn-dup-drawer" style="padding:2px 8px;">+</button></h4>
-      <div class="parts-list" id="parts-list"></div>
-    </div>
+    </aside>
   </div>
 
   <script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>

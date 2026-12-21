@@ -1,16 +1,8 @@
 {
   "name": "love3d",
-  "version": "2.0.0",
-  "description": "LOVE3D — Studio Gamer & Romântico para edição, divisão e conectores de modelos 3D.",
-  "private": true,
+  "version": "5.0.0",
+  "description": "LOVE3D — Studio 3D Completo",
   "scripts": {
-    "dev": "npx --yes serve .",
-    "start": "npx --yes http-server . -p 5500 -o"
-  },
-  "dependencies": {
-    "jszip": "^3.10.1",
-    "three": "^0.160.0",
-    "three-bvh-csg": "^0.0.16",
-    "three-mesh-bvh": "^0.6.8"
+    "dev": "npx --yes serve ."
   }
 }
