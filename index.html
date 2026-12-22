@@ -1,0 +1,2275 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Love3D Studio — Pintura & Divisão 3MF</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+        "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.3/build/index.module.js",
+        "three-bvh-csg": "https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.16/build/index.module.js"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --glass: rgba(255, 255, 255, 0.86);
+      --solid: #ffffff;
+      --surface: rgba(15, 23, 42, 0.045);
+      --surface-hover: rgba(15, 23, 42, 0.09);
+      --border: rgba(15, 23, 42, 0.1);
+      --border-strong: rgba(15, 23, 42, 0.18);
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #f97316;
+      --accent-2: #ea580c;
+      --accent-soft: rgba(249, 115, 22, 0.13);
+      --teal: #0d9488;
+      --shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.65) inset;
+      --vp-bg: #ffffff;
+    }
+
+    body.dark {
+      --bg: #07080c;
+      --glass: rgba(16, 19, 27, 0.82);
+      --solid: #11141d;
+      --surface: rgba(255, 255, 255, 0.045);
+      --surface-hover: rgba(255, 255, 255, 0.095);
+      --border: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #ff6b2b;
+      --accent-2: #ea580c;
+      --accent-soft: rgba(255, 107, 43, 0.16);
+      --shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+      --vp-bg: radial-gradient(circle at 50% 38%, #1d2333 0%, #0d1018 58%, #07080c 100%);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg); color: var(--text);
+      height: 100vh; width: 100vw; overflow: hidden; font-size: 12.5px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: transparent; border-radius: 99px; }
+    *:hover::-webkit-scrollbar-thumb { background: var(--border-strong); }
+
+    #viewport {
+      position: fixed; inset: 0; width: 100vw; height: 100vh;
+      background: var(--vp-bg);
+    }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+    /* TOPBAR */
+    .topbar {
+      position: fixed; top: 12px; left: 12px; right: 12px; height: 50px;
+      background: var(--glass); backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 1px solid var(--border); border-radius: 15px; box-shadow: var(--shadow);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 10px 0 12px; z-index: 40;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; }
+    .brand-icon {
+      width: 30px; height: 30px; border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 13px;
+      box-shadow: 0 6px 16px rgba(249, 115, 22, 0.38);
+    }
+    .brand-text { font-size: 14.5px; font-weight: 800; letter-spacing: -0.03em; }
+    .brand-text span { color: var(--accent); }
+
+    .topbar-actions { display: flex; align-items: center; gap: 6px; }
+    .btn-top {
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      font-family: inherit; font-size: 12px; font-weight: 600;
+      padding: 6px 11px; border-radius: 9px; cursor: pointer; transition: 0.15s;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn-top:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
+    .btn-top:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn-top.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent; color: #fff;
+      box-shadow: 0 6px 14px rgba(249, 115, 22, 0.3);
+    }
+
+    /* RAIL VERTICAL ESQUERDA */
+    .tool-rail {
+      position: fixed; top: 74px; left: 12px; bottom: 14px; width: 88px;
+      background: var(--glass); backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow);
+      padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+      overflow-y: auto; z-index: 30;
+    }
+    .rail-btn {
+      width: 100%; border: 1px solid transparent; background: transparent; color: var(--muted);
+      border-radius: 12px; padding: 7px 3px; display: flex; flex-direction: column;
+      align-items: center; gap: 3px; font-family: inherit; font-size: 9.8px; font-weight: 600;
+      line-height: 1.15; text-align: center; cursor: pointer; transition: 0.15s;
+    }
+    .rail-btn svg { width: 21px; height: 21px; }
+    .rail-btn:hover { background: var(--surface-hover); color: var(--text); }
+    .rail-btn.active {
+      background: var(--accent-soft); border-color: rgba(249, 115, 22, 0.55);
+      color: var(--accent);
+    }
+    .rail-sep { width: 62%; height: 1px; background: var(--border); margin: 3px 0; flex-shrink: 0; }
+
+    /* INSPECTOR DIREITA */
+    .sidebar {
+      position: fixed; top: 74px; right: 12px; bottom: 14px; width: 326px;
+      background: var(--glass); backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow);
+      padding: 12px; display: flex; flex-direction: column; gap: 10px;
+      overflow-y: auto; z-index: 30;
+    }
+
+    .upload-drop {
+      border: 1px dashed rgba(249, 115, 22, 0.55); background: var(--accent-soft);
+      border-radius: 12px; padding: 9px 11px; display: flex; align-items: center; gap: 9px;
+      cursor: pointer; transition: 0.15s;
+    }
+    .upload-drop:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .upload-icon {
+      width: 30px; height: 30px; border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 14px; flex-shrink: 0;
+    }
+    .upload-copy { flex: 1; min-width: 0; }
+    .upload-copy strong { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .upload-copy small { display: block; font-size: 10.5px; color: var(--muted); font-family: 'JetBrains Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .file-meta { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); padding: 0 2px; }
+    .link-btn { border: none; background: none; color: var(--accent); font-weight: 700; font-size: 11px; cursor: pointer; }
+    .link-btn:hover { text-decoration: underline; }
+
+    .panel-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 11px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .card-title {
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--muted); display: flex; align-items: center; gap: 6px;
+    }
+    .step-badge {
+      width: 17px; height: 17px; border-radius: 50%; background: var(--text); color: var(--solid);
+      display: inline-grid; place-items: center; font-size: 10px; font-weight: 800;
+    }
+
+    .paint-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .p-mode, .opt-card {
+      width: 100%; min-height: 54px; border: 1px solid var(--border);
+      background: var(--solid); color: var(--muted); border-radius: 10px;
+      padding: 6px 4px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 3px;
+      cursor: pointer; font-family: inherit; transition: 0.15s; text-align: center;
+    }
+    .p-mode svg, .opt-card svg { width: 20px; height: 20px; }
+    .p-mode small, .opt-card small { font-size: 10.2px; font-weight: 600; line-height: 1.1; }
+    .p-mode:hover, .opt-card:hover { border-color: var(--border-strong); color: var(--text); }
+    .p-mode.active, .opt-card.active {
+      border-color: var(--accent); background: var(--accent-soft); color: var(--accent);
+    }
+
+    .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+    .sw {
+      aspect-ratio: 1; border-radius: 7px; border: 1.5px solid rgba(128,128,128,0.28);
+      cursor: pointer; transition: transform 0.12s;
+    }
+    .sw:hover { transform: scale(1.08); }
+    .sw.active { box-shadow: 0 0 0 2px var(--accent); border-color: #fff; }
+    input[type="color"] { width: 100%; height: 30px; border: 1px solid var(--border); border-radius: 8px; background: none; cursor: pointer; }
+
+    .field-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+    .field-row input[type="number"] { width: 74px; text-align: right; }
+    .field-row select { max-width: 162px; }
+    input[type="number"], select {
+      width: 100%; padding: 6px 8px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--solid); color: var(--text);
+      font-family: 'JetBrains Mono', monospace; font-size: 11.5px; outline: none;
+    }
+    input[type="number"]:focus, select:focus { border-color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+    .toggle-line { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 500; gap: 8px; }
+    .switch { position: relative; width: 36px; height: 20px; display: inline-block; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; inset: 0; background: var(--surface-hover); border-radius: 99px; cursor: pointer; transition: 0.2s; border: 1px solid var(--border); }
+    .slider:before { content: ""; position: absolute; width: 14px; height: 14px; left: 2px; bottom: 2px; background: #fff; border-radius: 50%; transition: 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+    input:checked + .slider { background: var(--accent); border-color: transparent; }
+    input:checked + .slider:before { transform: translateX(16px); }
+
+    .btn {
+      width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+      font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.15s;
+    }
+    .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border-color: transparent; }
+    .btn.primary:hover { filter: brightness(1.06); }
+    .btn.soft { background: var(--solid); color: var(--text); }
+    .btn.soft:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    .btn.soft.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .row-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+
+    .icon-action {
+      border: 1px solid var(--border); background: var(--solid); color: var(--text);
+      border-radius: 9px; padding: 7px 4px; cursor: pointer; font-size: 10px; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; gap: 3px; transition: 0.15s;
+    }
+    .icon-action:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+    .axis-box {
+      display: flex; align-items: center; gap: 4px; background: var(--solid);
+      border: 1px solid var(--border); border-radius: 8px; padding: 2px 6px;
+    }
+    .axis-box span { font-weight: 800; font-size: 10.5px; }
+    .axis-box.x span { color: #ef4444; }
+    .axis-box.y span { color: #22c55e; }
+    .axis-box.z span { color: #3b82f6; }
+    .axis-box input { border: none; background: transparent; padding: 4px 2px; }
+
+    .parts-list { display: flex; flex-direction: column; gap: 4px; max-height: 175px; overflow-y: auto; }
+    .part-item {
+      display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px;
+      background: var(--solid); border: 1px solid var(--border); cursor: pointer; font-size: 11.5px;
+    }
+    .part-item.selected { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+    .part-dot { width: 10px; height: 10px; border-radius: 4px; flex-shrink: 0; }
+    .part-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .part-item button { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 11px; }
+
+    .floating-tools {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 3px; background: var(--glass);
+      backdrop-filter: blur(20px); padding: 5px; border-radius: 13px;
+      border: 1px solid var(--border); box-shadow: var(--shadow); z-index: 30;
+      max-width: calc(100vw - 440px); overflow-x: auto;
+    }
+    .ftool {
+      border: none; background: transparent; color: var(--muted); font-family: inherit;
+      font-size: 11.5px; font-weight: 600; padding: 6px 11px; border-radius: 8px; cursor: pointer;
+      white-space: nowrap;
+    }
+    .ftool:hover { color: var(--text); background: var(--surface-hover); }
+    .ftool.active { background: var(--accent-soft); color: var(--accent); }
+    .sep { width: 1px; height: 16px; background: var(--border-strong); margin: 0 3px; flex-shrink: 0; }
+
+    #toast {
+      position: fixed; top: 72px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94); color: #fff; padding: 8px 16px;
+      border-radius: 999px; font-size: 12px; font-weight: 600; display: none; z-index: 60;
+      border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+    }
+
+    .panel-section { display: none; flex-direction: column; gap: 10px; }
+    .panel-section.active { display: flex; }
+  </style>
+</head>
+<body>
+
+  <div id="viewport"></div>
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">L3</div>
+      <div class="brand-text">Love<span>3D</span> Studio</div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn-top" id="btn-undo" disabled title="Desfazer (Ctrl+Z)">↶</button>
+      <button class="btn-top" id="btn-redo" disabled title="Refazer (Ctrl+Y)">↷</button>
+      <button class="btn-top" id="btn-demo">Demo</button>
+      <button class="btn-top" id="btn-theme">☾</button>
+      <button class="btn-top" id="btn-export-stl">Exportar STL</button>
+      <button class="btn-top primary" id="btn-export-3mf">Exportar 3MF</button>
+    </div>
+  </header>
+
+  <!-- RAIL VERTICAL ESQUERDA -->
+  <nav class="tool-rail">
+    <button class="rail-btn" data-section="split">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 4a8 8 0 0 0 0 16V4z" fill="var(--accent)" stroke="currentColor"/><path d="M14 4a8 8 0 0 1 0 16V4z" fill="var(--teal)" stroke="currentColor"/></svg>
+      Dividir
+    </button>
+    <button class="rail-btn" data-section="cut">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="4" width="14" height="6" rx="2" fill="var(--accent)"/><line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="2 2"/><rect x="5" y="14" width="14" height="6" rx="2" fill="var(--teal)"/></svg>
+      Cortar
+    </button>
+    <button class="rail-btn" data-section="connectors">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h6v3h2v4h-2v3H4V7z" fill="var(--accent)"/><path d="M20 7h-6v3h-2v4h2v3h6V7z" fill="var(--teal)"/></svg>
+      Conectores
+    </button>
+    <div class="rail-sep"></div>
+    <button class="rail-btn" data-section="assemble">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="4,7 9,7 12,12 9,17 4,17" fill="var(--accent)"/><polygon points="20,7 15,7 12,12 15,17 20,17" fill="var(--teal)"/></svg>
+      Montar peças
+    </button>
+    <button class="rail-btn" data-section="printer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="14" rx="2"/><line x1="4" y1="10" x2="20" y2="10"/><rect x="8" y="13" width="8" height="3" fill="var(--accent)"/></svg>
+      Dividir p/ impressora
+    </button>
+    <button class="rail-btn active" data-section="paint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" stroke-opacity=".5"/><path d="M15 6l4-3" stroke="var(--accent)" stroke-width="2.5"/></svg>
+      Pintar
+    </button>
+    <button class="rail-btn" data-section="transform">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="12" height="12" rx="2" stroke-dasharray="3 2"/><rect x="6" y="10" width="8" height="8" rx="1.5" fill="var(--accent)"/><path d="M15 9l5-5M16 4h4v4"/></svg>
+      Tamanho e posição
+    </button>
+    <button class="rail-btn" data-section="repair">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12,3 20,8 20,16 12,21 4,16 4,8"/><circle cx="12" cy="12" r="3" fill="var(--accent)"/></svg>
+      Reparar
+    </button>
+  </nav>
+
+  <!-- INSPECTOR DIREITA -->
+  <aside class="sidebar">
+    <div>
+      <div class="upload-drop" id="upload-box">
+        <div class="upload-icon">↑</div>
+        <div class="upload-copy">
+          <strong>Importar 3MF / STL / OBJ / GLB</strong>
+          <small id="file-info">Arraste ou clique aqui</small>
+        </div>
+      </div>
+      <div class="file-meta" style="margin-top:5px;">
+        <span id="file-size-label">Modelo demo</span>
+        <button class="link-btn" id="btn-reset-model">Redefinir modelo</button>
+      </div>
+    </div>
+    <input type="file" id="file-input" accept=".3mf,.stl,.obj,.glb,.gltf" hidden />
+
+    <!-- 1. DIVIDIR -->
+    <section class="panel-section" id="sec-split">
+      <div class="panel-card">
+        <div class="card-title"><span class="step-badge">1</span> Como cortar</div>
+        <div class="row-2">
+          <button class="opt-card active" data-splitmode="color">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 4a8 8 0 0 0 0 16V4z" fill="var(--accent)"/><path d="M14 4a8 8 0 0 1 0 16V4z" fill="var(--teal)"/></svg>
+            <small>Área de cor</small>
+          </button>
+          <button class="opt-card" data-splitmode="curve">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 16c4-8 8-8 10 0s4 4 8-6"/></svg>
+            <small>Curva</small>
+          </button>
+        </div>
+        <button class="btn primary" id="btn-split-color">Separar todas as cores automaticamente</button>
+      </div>
+
+      <div class="panel-card">
+        <div class="card-title"><span class="step-badge">2</span> Opções de divisão</div>
+        <div class="toggle-line">
+          <span>Dividir no lugar</span>
+          <label class="switch"><input type="checkbox" id="split-inplace" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-line">
+          <span>Adicionar conectores automaticamente</span>
+          <label class="switch"><input type="checkbox" id="split-auto-conn" checked /><span class="slider"></span></label>
+        </div>
+        <div class="field-row"><span>Forma do conector</span></div>
+        <div class="row-3">
+          <button class="opt-card" data-sconn="cone"><small>Cônico</small></button>
+          <button class="opt-card active" data-sconn="cylinder"><small>Cilíndrico</small></button>
+          <button class="opt-card" data-sconn="hex"><small>Hexagonal</small></button>
+        </div>
+        <div class="field-row"><span>Método de conexão</span></div>
+        <div class="row-3">
+          <button class="opt-card" data-smethod="holeA"><small>Furo A / Pino B</small></button>
+          <button class="opt-card active" data-smethod="pinA"><small>Pino A / Furo B</small></button>
+          <button class="opt-card" data-smethod="double"><small>Pino Duplo</small></button>
+        </div>
+        <div class="field-row"><span>Área do conector [%]</span><input type="number" id="split-conn-area" value="10" min="3" max="40" /></div>
+        <div class="field-row"><span>Tolerância [mm]</span><input type="number" id="split-conn-tol" value="0.3" step="0.1" min="0.1" max="2" /></div>
+      </div>
+    </section>
+
+    <!-- 2. CORTAR -->
+    <section class="panel-section" id="sec-cut">
+      <div class="panel-card">
+        <div class="card-title">Cortar</div>
+        <div class="row-2">
+          <button class="opt-card active" data-cutmode="plane">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="4" width="14" height="6" rx="2" fill="var(--accent)"/><line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="2 2"/><rect x="5" y="14" width="14" height="6" rx="2" fill="var(--teal)"/></svg>
+            <small>Plano</small>
+          </button>
+          <button class="opt-card" data-cutmode="sketch">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18l5-8 5 4 6-8"/></svg>
+            <small>Esboço</small>
+          </button>
+        </div>
+        <div class="row-3">
+          <button class="btn soft axis-btn" data-axis="x">X</button>
+          <button class="btn soft axis-btn active" data-axis="y">Y</button>
+          <button class="btn soft axis-btn" data-axis="z">Z</button>
+        </div>
+        <div class="field-row"><span>Posição [%]</span><input type="number" id="cut-pos-num" value="0" min="-95" max="95" /></div>
+        <input type="range" id="cut-pos" min="-95" max="95" value="0" />
+        <div class="field-row"><span>Inclinação [°]</span><input type="number" id="cut-tilt-num" value="0" min="-85" max="85" /></div>
+        <input type="range" id="cut-tilt" min="-85" max="85" value="0" />
+        <div class="toggle-line">
+          <span>Dividir no lugar</span>
+          <label class="switch"><input type="checkbox" id="cut-inplace" /><span class="slider"></span></label>
+        </div>
+        <button class="btn primary" id="btn-exec-cut">Executar Corte</button>
+      </div>
+    </section>
+
+    <!-- 3. CONECTORES -->
+    <section class="panel-section" id="sec-connectors">
+      <div class="panel-card">
+        <div class="card-title">Onde ficam os conectores</div>
+        <div class="row-2">
+          <button class="opt-card" data-connloc="click"><small>Ponto clicado</small></button>
+          <button class="opt-card active" data-connloc="auto"><small>Auto (A → B)</small></button>
+        </div>
+        <div class="field-row"><span>Peça A</span><select id="conn-part-a"></select></div>
+        <div class="field-row"><span>Peça B</span><select id="conn-part-b"></select></div>
+
+        <div class="field-row"><span>Forma do conector</span></div>
+        <div class="row-3">
+          <button class="opt-card" data-cshape="cone"><small>Cônico</small></button>
+          <button class="opt-card active" data-cshape="cylinder"><small>Cilíndrico</small></button>
+          <button class="opt-card" data-cshape="hex"><small>Hexagonal</small></button>
+        </div>
+        <select id="conn-shape">
+          <option value="cylinder">Cilíndrico com Chanfro</option>
+          <option value="cross">Cruz (+) Anti-giro</option>
+          <option value="dovetail">Rabo de Andorinha</option>
+          <option value="hex">Hexagonal</option>
+          <option value="cone">Cônico Auto-centralizante</option>
+        </select>
+
+        <div class="field-row"><span>Método de conexão</span></div>
+        <div class="row-3">
+          <button class="opt-card active" data-cmethod="pinA"><small>Pino A / Furo B</small></button>
+          <button class="opt-card" data-cmethod="holeA"><small>Furo A / Pino B</small></button>
+          <button class="opt-card" data-cmethod="double"><small>Pino Duplo</small></button>
+        </div>
+
+        <div class="field-row"><span>Área do conector [%]</span><input type="number" id="conn-area" value="10" min="3" max="40" /></div>
+        <input type="range" id="conn-area-range" min="3" max="40" value="10" />
+        <div class="field-row"><span>Diâmetro [mm]</span><input type="number" id="conn-dia" value="8" min="2" max="30" /></div>
+        <div class="field-row"><span>Tolerância [mm]</span><input type="number" id="conn-tol" value="0.3" step="0.1" min="0.1" max="2" /></div>
+
+        <button class="btn primary" id="btn-apply-conn">Criar Encaixe (Pino + Furo)</button>
+        <div class="row-2">
+          <button class="btn soft" id="btn-add-pin">Pino avulso</button>
+          <button class="btn soft" id="btn-tol-test">Peça de teste</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. MONTAR PEÇAS -->
+    <section class="panel-section" id="sec-assemble">
+      <div class="panel-card">
+        <div class="card-title">Montar peças</div>
+        <button class="btn primary" id="btn-assemble">Montar automaticamente</button>
+        <button class="btn soft" id="btn-explode">Vista Explodida (Alternar)</button>
+      </div>
+      <div class="panel-card">
+        <div class="card-title">Juntar / separar</div>
+        <button class="btn primary" id="btn-toggle-join">Juntar / separar</button>
+      </div>
+    </section>
+
+    <!-- 5. DIVIDIR PARA A IMPRESSORA -->
+    <section class="panel-section" id="sec-printer">
+      <div class="panel-card">
+        <div class="card-title">Dividir para a impressora</div>
+        <div class="field-row"><span>Impressora</span></div>
+        <select id="printer-select">
+          <option value="256x256x250">X1 Carbon / X1E · 25.6 × 25.6 × 25 cm</option>
+          <option value="180x180x180">A1 Mini · 18.0 × 18.0 × 18 cm</option>
+          <option value="220x220x250">Ender 3 · 22.0 × 22.0 × 25 cm</option>
+          <option value="250x210x220">Prusa MK4 · 25.0 × 21.0 × 22 cm</option>
+          <option value="300x300x300">K1 Max · 30.0 × 30.0 × 30 cm</option>
+        </select>
+        <div class="field-row"><span>Margem [mm]</span><input type="number" id="printer-margin" value="5" min="1" max="30" /></div>
+        <div class="toggle-line">
+          <span>Numerar as duas faces cortadas</span>
+          <label class="switch"><input type="checkbox" id="printer-number" checked /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-line">
+          <span>Conectores</span>
+          <label class="switch"><input type="checkbox" id="printer-conn" checked /><span class="slider"></span></label>
+        </div>
+        <div class="field-row"><span>Área de corte por conector [cm²]</span><input type="number" id="printer-conn-area" value="40" min="5" max="200" /></div>
+        <button class="btn primary" id="btn-fit-printer">Dividir e organizar nas placas</button>
+      </div>
+    </section>
+
+    <!-- 6. PINTAR -->
+    <section class="panel-section active" id="sec-paint">
+      <div class="panel-card">
+        <div class="card-title">Modo de Pintura</div>
+        <div class="paint-grid">
+          <button class="p-mode active" data-pmode="brush">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 3l3 3-9 9-4 1 1-4 9-9z"/><path d="M5 19c1-2 3-2 4-1"/></svg>
+            <small>Pincel</small>
+          </button>
+          <button class="p-mode" data-pmode="fill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 11l-8-8-8 8 8 8 8-8z"/><path d="M21 15s-2 2.5-2 4a2 2 0 1 0 4 0c0-1.5-2-4-2-4z"/></svg>
+            <small>Preencher</small>
+          </button>
+          <button class="p-mode" data-pmode="height">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12" stroke="var(--accent)" stroke-width="3"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+            <small>Altura</small>
+          </button>
+          <button class="p-mode" data-pmode="smart">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15 9 22 12 15 15 12 22 9 15 2 12 9 9 12 2"/></svg>
+            <small>Inteligente</small>
+          </button>
+          <button class="p-mode" data-pmode="tone">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v8M8 9h8M7 18h10"/></svg>
+            <small>+ / −</small>
+          </button>
+          <button class="p-mode" data-pmode="curve">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 16c4-8 8-8 10 0s4 4 8-6"/></svg>
+            <small>Curva</small>
+          </button>
+        </div>
+
+        <div class="toggle-line">
+          <span>Ativar pintura ao clicar</span>
+          <label class="switch"><input type="checkbox" id="paint-active" checked /><span class="slider"></span></label>
+        </div>
+        <div class="field-row">
+          <span>Tamanho do pincel [mm]</span>
+          <input type="number" id="brush-size-num" value="8" min="1" max="80" />
+        </div>
+        <input type="range" id="brush-size" min="1" max="80" value="8" />
+
+        <div class="field-row" id="smart-angle-row" style="display:none;">
+          <span>Ângulo inteligente [°]</span>
+          <input type="number" id="smart-angle" value="32" min="5" max="90" />
+        </div>
+        <div class="row-2" id="curve-actions" style="display:none;">
+          <button class="btn soft" id="btn-curve-apply">Pintar Curva</button>
+          <button class="btn soft" id="btn-curve-clear">Limpar</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="card-title">Cor do Filamento</div>
+        <div class="swatches" id="swatches"></div>
+        <div class="row-2" style="margin-top:4px;">
+          <input type="color" id="paint-color" value="#f97316" />
+          <button class="btn soft" id="btn-eyedropper">Conta-gotas</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. TAMANHO E POSIÇÃO -->
+    <section class="panel-section" id="sec-transform">
+      <div class="panel-card">
+        <div class="card-title">Impressora e cópias</div>
+        <button class="btn primary" id="btn-one-plate-color">Uma placa por cor</button>
+        <button class="btn primary" id="btn-pick-face">Escolher uma face para apoiar</button>
+        <div class="field-row"><span>Impressora</span></div>
+        <select id="printer-select-2">
+          <option value="256x256x250">X1 Carbon / X1E · 25.6 × 25.6 × 25 cm</option>
+          <option value="180x180x180">A1 Mini · 18.0 × 18.0 × 18 cm</option>
+          <option value="220x220x250">Ender 3 · 22.0 × 22.0 × 25 cm</option>
+          <option value="250x210x220">Prusa MK4 · 25.0 × 21.0 × 22 cm</option>
+          <option value="300x300x300">K1 Max · 30.0 × 30.0 × 30 cm</option>
+        </select>
+        <div class="field-row"><span>Espaço entre modelos [mm]</span><input type="number" id="model-gap" value="6" min="1" max="50" /></div>
+        <div class="row-4">
+          <button class="icon-action" id="btn-drop" title="Apoiar na mesa"><span>⬇</span>Apoiar</button>
+          <button class="icon-action" id="btn-center" title="Centralizar"><span>◎</span>Centro</button>
+          <button class="icon-action" id="btn-arrange" title="Distribuir"><span>▦</span>Distribuir</button>
+          <button class="icon-action" id="btn-dup" title="Duplicar peça"><span>⧉</span>Copiar</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="card-title">Tamanho</div>
+        <div class="field-row"><span>Escala [%]</span><input type="number" id="scale-pct" value="100" min="1" max="1000" /></div>
+        <div class="row-3">
+          <div class="axis-box x"><span>X</span><input type="number" id="dim-x" step="0.5" /></div>
+          <div class="axis-box y"><span>Y</span><input type="number" id="dim-y" step="0.5" /></div>
+          <div class="axis-box z"><span>Z</span><input type="number" id="dim-z" step="0.5" /></div>
+        </div>
+        <div class="toggle-line">
+          <span>Todos os lados juntos</span>
+          <label class="switch"><input type="checkbox" id="scale-uniform" checked /><span class="slider"></span></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. REPARAR -->
+    <section class="panel-section" id="sec-repair">
+      <div class="panel-card">
+        <div class="card-title">Diagnóstico da Malha</div>
+        <div class="field-row"><span>Triângulos</span><strong id="stat-tris">0</strong></div>
+        <div class="field-row"><span>Peças na cena</span><strong id="stat-parts">0</strong></div>
+        <button class="btn primary" id="btn-recalc-normals">Recalcular Normais</button>
+      </div>
+    </section>
+
+    <!-- LISTA DE PEÇAS -->
+    <div class="panel-card" style="margin-top:auto;">
+      <div class="card-title">Peças na Cena (<span id="parts-count">0</span>)</div>
+      <div class="parts-list" id="parts-list"></div>
+    </div>
+  </aside>
+
+  <!-- BARRA INFERIOR -->
+  <div class="floating-tools">
+    <button class="ftool active" id="view-solid">Sólido</button>
+    <button class="ftool" id="view-wire">Malha</button>
+    <button class="ftool" id="view-xray">Raio-X</button>
+    <div class="sep"></div>
+    <button class="ftool" id="btn-fit">Enquadrar</button>
+    <button class="ftool" id="btn-focus">Focar (F)</button>
+    <div class="sep"></div>
+    <div id="plate-nav" style="display:flex;gap:3px;">
+      <button class="ftool active" data-plate="all">Todos</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+document.addEventListener('DOMContentLoaded', () => {
+  // largura x profundidade x altura, em mm
+  const lista = [
+    ['Bambu A2L', '330x320x325'], ['Bambu A1', '256x256x256'], ['Bambu A1 mini', '180x180x180'],
+    ['Bambu P1S / P2S', '256x256x256'], ['Bambu X1 Carbon', '256x256x256'],
+    ['Bambu H2S', '340x320x340'], ['Bambu H2D', '350x320x325'],
+    ['Creality Ender-3 V3', '220x220x250'], ['Creality K1C', '220x220x250'],
+    ['Creality K1 Max', '300x300x300'], ['Creality K2 Plus', '350x350x350'],
+    ['Prusa MK4S', '250x210x220'], ['Prusa CORE One', '250x220x270'], ['Prusa XL', '360x360x360'],
+    ['Elegoo Centauri Carbon', '256x256x256'], ['Elegoo Neptune 4 Max', '420x420x480'],
+    ['Anycubic Kobra 2 Max', '420x420x500']
+  ];
+  const selects = ['printer-select', 'printer-select-2']
+    .map(id => document.getElementById(id)).filter(Boolean);
+  if (!selects.length) return;
+  const opcao = (nome, v) => new Option(`${nome} · ${v.replace(/x/g, ' × ')} mm`, v);
+
+  selects.forEach(s => {
+    s.innerHTML = '';
+    lista.forEach(([n, v]) => s.add(opcao(n, v)));
+    s.add(new Option('Outra medida...', 'outra'));
+    s.addEventListener('change', () => {
+      if (s.value !== 'outra') return;
+      const v = (prompt('Largura x profundidade x altura em mm', '400x400x400') || '')
+        .toLowerCase().replace(/\s/g, '');
+      if (!/^\d+x\d+x\d+$/.test(v)) { s.selectedIndex = 0; }
+      else { selects.forEach(x => x.add(opcao('Personalizada', v), 0)); s.value = v; }
+      s.dispatchEvent(new Event('change'));
+    });
+  });
+  selects[0].dispatchEvent(new Event('change'));
+});
+</script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { TransformControls } from 'three/addons/controls/TransformControls.js';
+    import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+    import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+    import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+    import { Brush, Evaluator, ADDITION, SUBTRACTION } from 'three-bvh-csg';
+
+    const csgEval = new Evaluator();
+    csgEval.useGroups = false;
+    csgEval.attributes = ['position', 'normal'];
+
+    const scene = new THREE.Scene();
+    const wrap = document.getElementById('viewport');
+    const camera = new THREE.PerspectiveCamera(45, wrap.clientWidth / wrap.clientHeight, 0.05, 20000);
+    camera.position.set(160, 130, 190);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    wrap.appendChild(renderer.domElement);
+
+    const orbit = new OrbitControls(camera, renderer.domElement);
+    orbit.enableDamping = true;
+    orbit.dampingFactor = 0.08;
+    orbit.screenSpacePanning = true;
+
+    const transformCtrl = new TransformControls(camera, renderer.domElement);
+    transformCtrl.setMode('translate');
+    transformCtrl.setSize(0.8);
+    let isDraggingGizmo = false;
+    transformCtrl.addEventListener('dragging-changed', e => {
+      isDraggingGizmo = e.value;
+      orbit.enabled = !e.value;
+      if (!e.value) { updateDimUI(); pushHistory(); }
+    });
+    transformCtrl.addEventListener('objectChange', () => {
+      updateDimUI();
+      if (selectionBox) selectionBox.update();
+    });
+    scene.add(transformCtrl);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.35));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.25); keyLight.position.set(180, 260, 200); scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45); rimLight.position.set(-200, 150, -180); scene.add(rimLight);
+    const fillLight = new THREE.DirectionalLight(0xf97316, 0.25); fillLight.position.set(-120, 60, 140); scene.add(fillLight);
+
+    const bedSize = { x: 256, y: 250, z: 256 };
+    const bedGroup = new THREE.Group(); scene.add(bedGroup);
+    const extraPlatesGroup = new THREE.Group(); scene.add(extraPlatesGroup);
+    let isDark = false;
+
+    function setPrinterSize(val) {
+      const [x, z, y] = val.split('x').map(Number);
+      if (x && z) {
+        bedSize.x = x; bedSize.z = z; bedSize.y = y || 250;
+        document.getElementById('printer-select').value = val;
+        document.getElementById('printer-select-2').value = val;
+        rebuildBed();
+      }
+    }
+    document.getElementById('printer-select').onchange = e => setPrinterSize(e.target.value);
+    document.getElementById('printer-select-2').onchange = e => setPrinterSize(e.target.value);
+
+    // MESA / PLACA TRANSPARENTE COM BORDA E GRID NÍTIDO
+    function makePlateGroup(px, pz, colorHex) {
+      const grp = new THREE.Group();
+      const maxS = Math.max(bedSize.x, bedSize.z);
+      const grid = new THREE.GridHelper(maxS, 16, new THREE.Color(colorHex || '#f97316'), isDark ? 0x2a3145 : 0xd1d5db);
+      grid.scale.set(bedSize.x / maxS, 1, bedSize.z / maxS);
+      grid.position.set(px, 0.02, pz);
+      grp.add(grid);
+
+      const plateGeo = new THREE.PlaneGeometry(bedSize.x, bedSize.z);
+      plateGeo.rotateX(-Math.PI / 2);
+      const plateMat = new THREE.MeshBasicMaterial({
+        color: isDark ? 0x111827 : 0xffffff,
+        transparent: true,
+        opacity: isDark ? 0.35 : 0.08,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const plate = new THREE.Mesh(plateGeo, plateMat);
+      plate.position.set(px, 0, pz);
+      grp.add(plate);
+
+      const border = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(bedSize.x, 0.2, bedSize.z)),
+        new THREE.LineBasicMaterial({ color: isDark ? 0x475569 : 0x9ca3af, transparent: true, opacity: 0.7 })
+      );
+      border.position.set(px, 0, pz);
+      grp.add(border);
+
+      return grp;
+    }
+
+    function rebuildBed() {
+      bedGroup.clear();
+      bedGroup.add(makePlateGroup(0, 0, '#f97316'));
+    }
+
+    function applyTheme(dark) {
+      isDark = dark;
+      document.body.classList.toggle('dark', dark);
+      scene.background = new THREE.Color(dark ? 0x07080c : 0xffffff);
+      document.getElementById('btn-theme').textContent = dark ? '☀' : '☾';
+      rebuildBed();
+    }
+    applyTheme(false);
+    document.getElementById('btn-theme').onclick = () => applyTheme(!isDark);
+
+    const brushCursor = new THREE.Mesh(
+      new THREE.RingGeometry(0.86, 1.0, 36),
+      new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthTest: false })
+    );
+    brushCursor.visible = false; brushCursor.renderOrder = 99; scene.add(brushCursor);
+
+    const cutPlaneMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(240, 240),
+      new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide, transparent: true, opacity: 0.22, depthWrite: false })
+    );
+    cutPlaneMesh.visible = false; scene.add(cutPlaneMesh);
+
+    let parts = [], selectedPart = null, activeSection = 'paint';
+    let paintMode = 'brush', paintColor = '#f97316', eyedropperActive = false;
+    let isPainting = false, isExploded = false, cutAxis = 'y', hasDemo = false;
+    let pickFaceActive = false, connLocMode = 'auto', connMethod = 'pinA';
+    let history = [], historyIdx = -1, seq = 1, selectionBox = null;
+    let curvePts = [];
+    const curveGroup = new THREE.Group(); scene.add(curveGroup);
+
+    const palette = ['#f97316','#dc2626','#eab308','#22c55e','#0ea5e9','#6366f1','#ec4899','#ffffff','#94a3b8','#475569','#1e293b','#111111'];
+    const swWrap = document.getElementById('swatches');
+    palette.forEach(c => {
+      const b = document.createElement('button');
+      b.className = 'sw' + (c === paintColor ? ' active' : '');
+      b.style.background = c;
+      b.onclick = () => {
+        swWrap.querySelectorAll('.sw').forEach(x => x.classList.remove('active'));
+        b.classList.add('active'); paintColor = c;
+        document.getElementById('paint-color').value = c;
+        brushCursor.material.color.set(c);
+      };
+      swWrap.appendChild(b);
+    });
+    document.getElementById('paint-color').oninput = e => { paintColor = e.target.value; brushCursor.material.color.set(paintColor); };
+    document.getElementById('btn-eyedropper').onclick = () => {
+      eyedropperActive = !eyedropperActive;
+      document.getElementById('btn-eyedropper').classList.toggle('primary', eyedropperActive);
+      toast(eyedropperActive ? 'Clique em uma cor do modelo!' : 'Conta-gotas desativado.');
+    };
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.style.display = 'block';
+      clearTimeout(el._t); el._t = setTimeout(() => el.style.display = 'none', 3200);
+    }
+
+    function cleanAndMerge(geos) {
+      return mergeGeometries(geos.map(g => {
+        const ni = g.index ? g.toNonIndexed() : g.clone();
+        Object.keys(ni.attributes).forEach(k => { if (k !== 'position' && k !== 'normal') ni.deleteAttribute(k); });
+        if (!ni.attributes.normal) ni.computeVertexNormals();
+        return ni;
+      }), false);
+    }
+
+    function createPart(geo, name, color = '#f97316') {
+      const g = geo.index ? geo.toNonIndexed() : geo.clone();
+      g.computeVertexNormals();
+      if (!g.attributes.color) {
+        const n = g.attributes.position.count, c = new THREE.Color(color), arr = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) { arr[i*3] = c.r; arr[i*3+1] = c.g; arr[i*3+2] = c.b; }
+        g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      }
+      const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
+        vertexColors: true, roughness: 0.36, metalness: 0.12, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+      }));
+      mesh.userData.name = name || ('Peça ' + seq++);
+      mesh.userData.color = color;
+      mesh.userData.origPos = null;
+      return mesh;
+    }
+
+    function addPart(m, sel = false) { scene.add(m); parts.push(m); renderParts(); if (sel) selectPart(m); }
+    function dropToFloor(m) { m.updateMatrixWorld(true); m.position.y -= new THREE.Box3().setFromObject(m).min.y; }
+
+    function syncGizmo(m) {
+      const paintOn = activeSection === 'paint' && document.getElementById('paint-active').checked;
+      if (m && !paintOn && !pickFaceActive) {
+        transformCtrl.attach(m); transformCtrl.setMode('translate');
+      } else transformCtrl.detach();
+    }
+    function updateSelBox(m) {
+      if (selectionBox) { scene.remove(selectionBox); selectionBox.dispose(); selectionBox = null; }
+      const paintOn = activeSection === 'paint' && document.getElementById('paint-active').checked;
+      if (m && !paintOn && !pickFaceActive) { selectionBox = new THREE.BoxHelper(m, 0xf97316); scene.add(selectionBox); }
+    }
+    function selectPart(m) {
+      selectedPart = m; updateSelBox(m); syncGizmo(m); renderParts(); updateDimUI();
+      if (selectedPart) document.getElementById('stat-tris').textContent = Math.floor(selectedPart.geometry.attributes.position.count / 3);
+      if (activeSection === 'cut') updateCutPreview();
+    }
+    document.getElementById('paint-active').addEventListener('change', () => { syncGizmo(selectedPart); updateSelBox(selectedPart); });
+
+    function updateConnectorSelects() {
+      const a = document.getElementById('conn-part-a'), b = document.getElementById('conn-part-b');
+      if (!a || !b) return;
+      const pA = a.value, pB = b.value;
+      a.innerHTML = ''; b.innerHTML = '';
+      parts.forEach((p, i) => { a.add(new Option(p.userData.name, i)); b.add(new Option(p.userData.name, i)); });
+      if (pA && +pA < parts.length) a.value = pA;
+      if (pB && +pB < parts.length) b.value = pB; else if (parts.length > 1) b.value = '1';
+    }
+
+    function renderParts() {
+      document.getElementById('parts-count').textContent = parts.length;
+      document.getElementById('stat-parts').textContent = parts.length;
+      const list = document.getElementById('parts-list'); list.innerHTML = '';
+      parts.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'part-item' + (p === selectedPart ? ' selected' : '');
+        div.innerHTML = `<div class="part-dot" style="background:${p.userData.color}"></div>
+          <div class="part-name">${p.userData.name}</div>
+          <button data-a="vis">${p.visible ? '👁' : '🚫'}</button>
+          <button data-a="del">✕</button>`;
+        div.onclick = e => {
+          if (e.target.dataset?.a === 'vis') { p.visible = !p.visible; renderParts(); return; }
+          if (e.target.dataset?.a === 'del') { scene.remove(p); parts = parts.filter(x => x !== p); if (selectedPart === p) selectPart(parts[0] || null); renderParts(); pushHistory(); return; }
+          selectPart(p);
+        };
+        list.appendChild(div);
+      });
+      updateConnectorSelects();
+    }
+
+    function clearScene() {
+      transformCtrl.detach(); updateSelBox(null);
+      parts.forEach(p => scene.remove(p));
+      extraPlatesGroup.clear(); bedGroup.visible = true;
+      parts = []; selectedPart = null; renderParts();
+      const nav = document.getElementById('plate-nav');
+      if (nav) nav.innerHTML = `<button class="ftool active" data-plate="all">Todos</button>`;
+    }
+
+    function focusBox(box, mult = 1.45) {
+      const c = new THREE.Vector3(), s = new THREE.Vector3();
+      box.getCenter(c); box.getSize(s);
+      const d = Math.max(s.x, s.y, s.z, 35) * mult;
+      camera.position.set(c.x + d * 0.45, c.y + d * 0.5, c.z + d * 0.9);
+      orbit.target.copy(c); orbit.update();
+    }
+    function fitAll() {
+      if (!parts.length) return;
+      const b = new THREE.Box3();
+      parts.forEach(p => { p.updateMatrixWorld(true); b.expandByObject(p); });
+      focusBox(b, 1.45);
+    }
+    document.getElementById('btn-fit').onclick = fitAll;
+    document.getElementById('btn-focus').onclick = () => { if (selectedPart) focusBox(new THREE.Box3().setFromObject(selectedPart), 1.45); };
+
+    document.querySelectorAll('.rail-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.rail-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeSection = btn.dataset.section;
+        document.querySelectorAll('.panel-section').forEach(s => s.classList.toggle('active', s.id === 'sec-' + activeSection));
+        cutPlaneMesh.visible = (activeSection === 'cut');
+        brushCursor.visible = false;
+        pickFaceActive = false;
+        syncGizmo(selectedPart); updateSelBox(selectedPart);
+        if (activeSection === 'cut') updateCutPreview();
+        if (activeSection === 'connectors') updateConnectorSelects();
+      };
+    });
+
+    document.querySelectorAll('[data-splitmode]').forEach(b => b.onclick = () => {
+      document.querySelectorAll('[data-splitmode]').forEach(x => x.classList.remove('active')); b.classList.add('active');
+    });
+    document.querySelectorAll('[data-sconn]').forEach(b => b.onclick = () => {
+      document.querySelectorAll('[data-sconn]').forEach(x => x.classList.remove('active')); b.classList.add('active');
+      document.getElementById('conn-shape').value = b.dataset.sconn;
+    });
+    document.querySelectorAll('[data-smethod]').forEach(b => b.onclick = () => {
+      document.querySelectorAll('[data-smethod]').forEach(x => x.classList.remove('active')); b.classList.add('active');
+      connMethod = b.dataset.smethod;
+    });
+    document.querySelectorAll('[data-connloc]').forEach(b => b.onclick = () => {
+      document.querySelectorAll('[data-connloc]').forEach(x => x.classList.remove('active')); b.classList.add('active');
+      connLocMode = b.dataset.connloc;
+      if (connLocMode === 'click') toast('Clique em uma peça para posicionar um conector.');
+    });
+    document.querySelectorAll('[data-cshape]').forEach(b => b.onclick = () => {
+      document.querySelectorAll('[data-cshape]').forEach(x => x.classList.remove('active')); b.classList.add('active');
+      document.getElementById('conn-shape').value = b.dataset.cshape;
+    });
+    document.querySelectorAll('[data-cmethod]').forEach(b => b.onclick = () => {
+      document.querySelectorAll('[data-cmethod]').forEach(x => x.classList.remove('active')); b.classList.add('active');
+      connMethod = b.dataset.cmethod;
+    });
+
+    const caNum = document.getElementById('conn-area'), caRng = document.getElementById('conn-area-range');
+    caNum.oninput = () => caRng.value = caNum.value;
+    caRng.oninput = () => caNum.value = caRng.value;
+
+    document.querySelectorAll('.p-mode').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.p-mode').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active'); paintMode = btn.dataset.pmode;
+        document.getElementById('smart-angle-row').style.display = paintMode === 'smart' ? 'flex' : 'none';
+        document.getElementById('curve-actions').style.display = paintMode === 'curve' ? 'grid' : 'none';
+      };
+    });
+    const bRange = document.getElementById('brush-size'), bNum = document.getElementById('brush-size-num');
+    bRange.oninput = () => bNum.value = bRange.value;
+    bNum.oninput = () => bRange.value = bNum.value;
+
+    function applyPaint(hit) {
+      const mesh = hit.object, pos = mesh.geometry.attributes.position, col = mesh.geometry.attributes.color;
+      const targetCol = new THREE.Color(paintColor);
+      if (eyedropperActive) {
+        const fi = hit.faceIndex * 3, picked = new THREE.Color(col.getX(fi), col.getY(fi), col.getZ(fi));
+        paintColor = '#' + picked.getHexString();
+        document.getElementById('paint-color').value = paintColor;
+        brushCursor.material.color.set(paintColor);
+        eyedropperActive = false; document.getElementById('btn-eyedropper').classList.remove('primary');
+        toast('Cor capturada: ' + paintColor.toUpperCase()); return;
+      }
+      if (paintMode === 'fill') {
+        for (let i = 0; i < col.count; i++) col.setXYZ(i, targetCol.r, targetCol.g, targetCol.b);
+        mesh.userData.color = paintColor; renderParts();
+      } else if (paintMode === 'height') {
+        const ly = mesh.worldToLocal(hit.point.clone()).y, band = Math.max(1.5, +bRange.value * 0.6);
+        for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getY(i) - ly) <= band) col.setXYZ(i, targetCol.r, targetCol.g, targetCol.b);
+      } else if (paintMode === 'smart') {
+        const norm = mesh.geometry.attributes.normal, sI = hit.faceIndex * 3;
+        const refN = new THREE.Vector3(norm.getX(sI), norm.getY(sI), norm.getZ(sI)).normalize();
+        const maxRad = THREE.MathUtils.degToRad(+document.getElementById('smart-angle').value || 32);
+        const rMax = Math.max(4, +bRange.value * 2.5), localHit = mesh.worldToLocal(hit.point.clone());
+        const tmpN = new THREE.Vector3(), tmpV = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i += 3) {
+          tmpN.set(norm.getX(i), norm.getY(i), norm.getZ(i)).normalize();
+          tmpV.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+          if (tmpV.distanceTo(localHit) <= rMax && refN.angleTo(tmpN) <= maxRad)
+            for (let k = 0; k < 3; k++) col.setXYZ(i + k, targetCol.r, targetCol.g, targetCol.b);
+        }
+      } else if (paintMode === 'tone') {
+        const r = Math.max(1, +bRange.value), localHit = mesh.worldToLocal(hit.point.clone()), v = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i);
+          if (v.distanceTo(localHit) <= r) col.setXYZ(i, Math.min(1, col.getX(i)*1.06), Math.min(1, col.getY(i)*1.06), Math.min(1, col.getZ(i)*1.06));
+        }
+      } else if (paintMode === 'brush') {
+        const r = Math.max(1, +bRange.value), localHit = mesh.worldToLocal(hit.point.clone()), v = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i);
+          if (v.distanceTo(localHit) <= r) col.setXYZ(i, targetCol.r, targetCol.g, targetCol.b);
+        }
+      }
+      col.needsUpdate = true;
+    }
+
+    function drawCurve() {
+      curveGroup.clear(); if (!curvePts.length) return;
+      curvePts.forEach(p => {
+        const d = new THREE.Mesh(new THREE.SphereGeometry(1.2, 10, 10), new THREE.MeshBasicMaterial({ color: paintColor }));
+        d.position.copy(p); curveGroup.add(d);
+      });
+      if (curvePts.length >= 2) curveGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curvePts), new THREE.LineBasicMaterial({ color: paintColor })));
+    }
+    document.getElementById('btn-curve-clear').onclick = () => { curvePts = []; curveGroup.clear(); };
+    document.getElementById('btn-curve-apply').onclick = () => {
+      if (!selectedPart || curvePts.length < 2) return toast('Clique em pelo menos 2 pontos na peça.');
+      const pos = selectedPart.geometry.attributes.position, col = selectedPart.geometry.attributes.color;
+      const tc = new THREE.Color(paintColor), r = Math.max(1.5, +bRange.value * 0.7);
+      const pts = new THREE.CatmullRomCurve3(curvePts).getPoints(40).map(p => selectedPart.worldToLocal(p.clone()));
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        for (const sp of pts) { if (v.distanceTo(sp) <= r) { col.setXYZ(i, tc.r, tc.g, tc.b); break; } }
+      }
+      col.needsUpdate = true; curvePts = []; curveGroup.clear(); pushHistory(); toast('Curva pintada!');
+    };
+
+    document.getElementById('btn-pick-face').onclick = () => {
+      pickFaceActive = !pickFaceActive;
+      document.getElementById('btn-pick-face').textContent = pickFaceActive ? 'Clique na face do modelo...' : 'Escolher uma face para apoiar';
+      syncGizmo(selectedPart); updateSelBox(selectedPart);
+      if (pickFaceActive) toast('Clique na face que deseja encostar na mesa!');
+    };
+
+    const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+    function getHit(e) {
+      const r = renderer.domElement.getBoundingClientRect();
+      ptr.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+      ptr.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      ray.setFromCamera(ptr, camera);
+      const hits = ray.intersectObjects(parts.filter(p => p.visible), false);
+      return hits.length ? hits[0] : null;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || isDraggingGizmo) return;
+      const hit = getHit(e); if (!hit) return;
+
+      if (pickFaceActive) {
+        const mesh = hit.object;
+        const n = hit.face.normal.clone().transformDirection(mesh.matrixWorld).normalize();
+        const q = new THREE.Quaternion().setFromUnitVectors(n, new THREE.Vector3(0, -1, 0));
+        mesh.quaternion.premultiply(q);
+        dropToFloor(mesh);
+        pickFaceActive = false;
+        document.getElementById('btn-pick-face').textContent = 'Escolher uma face para apoiar';
+        selectPart(mesh); pushHistory(); toast('Face apoiada na mesa!');
+        return;
+      }
+
+      if (activeSection === 'connectors' && connLocMode === 'click') {
+        const sh = document.getElementById('conn-shape').value;
+        const r = Math.max(1, (+document.getElementById('conn-dia').value || 8) / 2);
+        const h = r * 3.0;
+        const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+        const pin = createPart(makePinGeo(sh, r, h), `Pino ${sh}`, '#0ea5e9');
+        pin.quaternion.copy(q); pin.position.copy(hit.point);
+        addPart(pin, true); pushHistory(); toast('Conector posicionado no ponto clicado!');
+        return;
+      }
+
+      if (activeSection === 'paint' && document.getElementById('paint-active').checked) {
+        if (paintMode === 'curve') { curvePts.push(hit.point.clone()); drawCurve(); return; }
+        selectPart(hit.object); isPainting = true; orbit.enabled = false; applyPaint(hit); return;
+      }
+      selectPart(hit.object);
+    });
+
+    renderer.domElement.addEventListener('pointermove', e => {
+      const hit = getHit(e);
+      if (hit && activeSection === 'paint' && document.getElementById('paint-active').checked) {
+        const s = Math.max(1, +bRange.value);
+        brushCursor.visible = true; brushCursor.position.copy(hit.point);
+        const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+        brushCursor.lookAt(hit.point.clone().add(n)); brushCursor.scale.set(s, s, 1);
+      } else brushCursor.visible = false;
+      if (isPainting && hit) applyPaint(hit);
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (isPainting) { isPainting = false; pushHistory(); }
+      if (!isDraggingGizmo) orbit.enabled = true;
+    });
+
+    function pushHistory() {
+      if (historyIdx < history.length - 1) history = history.slice(0, historyIdx + 1);
+      history.push(parts.map(p => ({
+        name: p.userData.name, color: p.userData.color, visible: p.visible,
+        pos: p.position.toArray(), scale: p.scale.toArray(), quat: p.quaternion.toArray(),
+        origPos: p.userData.origPos ? p.userData.origPos.toArray() : null,
+        positions: new Float32Array(p.geometry.attributes.position.array),
+        colors: new Float32Array(p.geometry.attributes.color.array)
+      })));
+      if (history.length > 15) history.shift();
+      historyIdx = history.length - 1;
+      document.getElementById('btn-undo').disabled = historyIdx <= 0;
+      document.getElementById('btn-redo').disabled = historyIdx >= history.length - 1;
+    }
+    function restoreHistory(idx) {
+      if (idx < 0 || idx >= history.length) return;
+      historyIdx = idx; clearScene();
+      history[idx].forEach(it => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(it.positions), 3));
+        g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(it.colors), 3));
+        const m = createPart(g, it.name, it.color);
+        m.visible = it.visible; m.position.fromArray(it.pos); m.scale.fromArray(it.scale);
+        if (it.quat) m.quaternion.fromArray(it.quat);
+        if (it.origPos) m.userData.origPos = new THREE.Vector3().fromArray(it.origPos);
+        addPart(m, false);
+      });
+      if (parts[0]) selectPart(parts[0]);
+      document.getElementById('btn-undo').disabled = historyIdx <= 0;
+      document.getElementById('btn-redo').disabled = historyIdx >= history.length - 1;
+    }
+    document.getElementById('btn-undo').onclick = () => restoreHistory(historyIdx - 1);
+    document.getElementById('btn-redo').onclick = () => restoreHistory(historyIdx + 1);
+
+    window.addEventListener('keydown', e => {
+      if (['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); restoreHistory(historyIdx - 1); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); restoreHistory(historyIdx + 1); }
+      if (e.key.toLowerCase() === 'f' && selectedPart) focusBox(new THREE.Box3().setFromObject(selectedPart), 1.45);
+      if (e.key.toLowerCase() === 'g') { document.getElementById('paint-active').checked = false; syncGizmo(selectedPart); updateSelBox(selectedPart); }
+    });
+
+    ['solid','wire','xray'].forEach(mode => {
+      document.getElementById('view-' + mode).onclick = () => {
+        ['solid','wire','xray'].forEach(m => document.getElementById('view-' + m).classList.toggle('active', m === mode));
+        parts.forEach(p => {
+          p.material.wireframe = (mode === 'wire');
+          p.material.transparent = (mode === 'xray');
+          p.material.opacity = (mode === 'xray') ? 0.35 : 1;
+          p.material.needsUpdate = true;
+        });
+      };
+    });
+
+    function updateDimUI() {
+      if (!selectedPart) return;
+      selectedPart.updateMatrixWorld(true);
+      const sz = new THREE.Vector3(); new THREE.Box3().setFromObject(selectedPart).getSize(sz);
+      document.getElementById('dim-x').value = sz.x.toFixed(1);
+      document.getElementById('dim-y').value = sz.y.toFixed(1);
+      document.getElementById('dim-z').value = sz.z.toFixed(1);
+    }
+    ['x','y','z'].forEach(ax => {
+      document.getElementById('dim-' + ax).onchange = e => {
+        if (!selectedPart) return;
+        const t = parseFloat(e.target.value); if (!(t > 0)) return;
+        const sz = new THREE.Vector3(); new THREE.Box3().setFromObject(selectedPart).getSize(sz);
+        const ratio = t / (sz[ax] || 1);
+        if (document.getElementById('scale-uniform').checked) selectedPart.scale.multiplyScalar(ratio);
+        else selectedPart.scale[ax] *= ratio;
+        updateDimUI(); pushHistory();
+      };
+    });
+    document.getElementById('scale-pct').onchange = e => {
+      if (!selectedPart) return;
+      const pct = Math.max(1, parseFloat(e.target.value) || 100) / 100;
+      selectedPart.scale.set(pct, pct, pct);
+      updateDimUI(); pushHistory();
+    };
+    document.getElementById('btn-drop').onclick = () => { if (selectedPart) { dropToFloor(selectedPart); pushHistory(); } };
+    document.getElementById('btn-center').onclick = () => {
+      if (!selectedPart) return;
+      const c = new THREE.Vector3(); new THREE.Box3().setFromObject(selectedPart).getCenter(c);
+      selectedPart.position.x -= c.x; selectedPart.position.z -= c.z; pushHistory();
+    };
+    document.getElementById('btn-dup').onclick = () => {
+      if (!selectedPart) return;
+      const c = createPart(selectedPart.geometry, selectedPart.userData.name + ' (cópia)', selectedPart.userData.color);
+      c.position.copy(selectedPart.position).add(new THREE.Vector3(24,0,0));
+      addPart(c, true); pushHistory();
+    };
+
+    document.querySelectorAll('.axis-btn').forEach(b => b.onclick = () => {
+      document.querySelectorAll('.axis-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active'); cutAxis = b.dataset.axis; updateCutPreview();
+    });
+    const cRange = document.getElementById('cut-pos'), cNum = document.getElementById('cut-pos-num');
+    const tRange = document.getElementById('cut-tilt'), tNum = document.getElementById('cut-tilt-num');
+    cRange.oninput = () => { cNum.value = cRange.value; updateCutPreview(); };
+    cNum.oninput = () => { cRange.value = cNum.value; updateCutPreview(); };
+    tRange.oninput = () => { tNum.value = tRange.value; updateCutPreview(); };
+    tNum.oninput = () => { tRange.value = tNum.value; updateCutPreview(); };
+
+    function getCutPlane() {
+      const pct = (+cRange.value || 0) / 100;
+      const tilt = THREE.MathUtils.degToRad(+tRange.value || 0);
+      const c = new THREE.Vector3(0, 40, 0), hs = new THREE.Vector3(40, 40, 40);
+      if (selectedPart) {
+        const b = new THREE.Box3().setFromObject(selectedPart);
+        b.getCenter(c); b.getSize(hs).multiplyScalar(0.5);
+      }
+      let normal = new THREE.Vector3(0, 1, 0), point = c.clone();
+      if (cutAxis === 'y') { normal.set(0, 1, 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), tilt); point.y += pct * hs.y; }
+      else if (cutAxis === 'x') { normal.set(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), tilt); point.x += pct * hs.x; }
+      else { normal.set(0, 0, 1).applyAxisAngle(new THREE.Vector3(1, 0, 0), tilt); point.z += pct * hs.z; }
+      return new THREE.Plane().setFromNormalAndCoplanarPoint(normal.normalize(), point);
+    }
+    function updateCutPreview() {
+      const pl = getCutPlane(), pt = new THREE.Vector3(); pl.coplanarPoint(pt);
+      cutPlaneMesh.position.copy(pt); cutPlaneMesh.lookAt(pt.clone().add(pl.normal));
+    }
+    document.getElementById('btn-exec-cut').onclick = () => {
+      if (!selectedPart) return toast('Selecione uma peça.');
+      const plane = getCutPlane(); selectedPart.updateMatrixWorld(true);
+      const src = selectedPart.geometry.attributes.position, pA = [], nA = [];
+      const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      const pushT = (arr, a, b, c) => arr.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z);
+      const inter = (a,b,da,db) => new THREE.Vector3().lerpVectors(a,b,da/(da-db));
+      for (let i = 0; i < src.count; i += 3) {
+        v[0].fromBufferAttribute(src, i).applyMatrix4(selectedPart.matrixWorld);
+        v[1].fromBufferAttribute(src, i+1).applyMatrix4(selectedPart.matrixWorld);
+        v[2].fromBufferAttribute(src, i+2).applyMatrix4(selectedPart.matrixWorld);
+        const d = v.map(p => plane.distanceToPoint(p));
+        const pos = [], neg = []; for (let k = 0; k < 3; k++) (d[k] >= -1e-5 ? pos : neg).push(k);
+        if (pos.length === 3) pushT(pA, v[0], v[1], v[2]);
+        else if (neg.length === 3) pushT(nA, v[0], v[1], v[2]);
+        else if (pos.length === 1) { const a=pos[0],b=(a+1)%3,c=(a+2)%3,p1=inter(v[a],v[b],d[a],d[b]),p2=inter(v[a],v[c],d[a],d[c]); pushT(pA,v[a],p1,p2); pushT(nA,p1,v[b],v[c]); pushT(nA,p1,v[c],p2); }
+        else { const a=neg[0],b=(a+1)%3,c=(a+2)%3,p1=inter(v[a],v[b],d[a],d[b]),p2=inter(v[a],v[c],d[a],d[c]); pushT(nA,v[a],p1,p2); pushT(pA,p1,v[b],v[c]); pushT(pA,p1,v[c],p2); }
+      }
+      if (!pA.length || !nA.length) return toast('O plano não atravessa a peça.');
+      const inplace = document.getElementById('cut-inplace').checked;
+      const offset = inplace ? 0 : 6;
+      const nm = selectedPart.userData.name, cl = selectedPart.userData.color;
+      scene.remove(selectedPart); parts = parts.filter(x => x !== selectedPart);
+      const g1 = new THREE.BufferGeometry(); g1.setAttribute('position', new THREE.Float32BufferAttribute(pA, 3));
+      const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(nA, 3));
+      const m1 = createPart(g1, nm + ' A', cl); m1.position.addScaledVector(plane.normal, offset);
+      const m2 = createPart(g2, nm + ' B', '#0ea5e9'); m2.position.addScaledVector(plane.normal, -offset);
+      addPart(m1, false); addPart(m2, true); pushHistory(); toast('Peça cortada!');
+    };
+
+    function prepCSG(geo) {
+      const g = geo.index ? geo.toNonIndexed() : geo.clone();
+      Object.keys(g.attributes).forEach(k => { if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); });
+      g.computeVertexNormals();
+      return g;
+    }
+
+    function makePinGeo(sh, r, h) {
+      if (sh === 'cross') return cleanAndMerge([new THREE.BoxGeometry(r*2, h, r*0.66), new THREE.BoxGeometry(r*0.66, h, r*2)]);
+      if (sh === 'hex') return new THREE.CylinderGeometry(r, r, h, 6);
+      if (sh === 'cone') return new THREE.CylinderGeometry(r*0.5, r, h, 28);
+      if (sh === 'dovetail') {
+        const s = new THREE.Shape(); s.moveTo(-r*0.6,-r*0.8); s.lineTo(r*0.6,-r*0.8); s.lineTo(r*1.1,r*0.8); s.lineTo(-r*1.1,r*0.8); s.closePath();
+        const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }); g.translate(0,0,-h/2); g.rotateX(Math.PI/2); return g;
+      }
+      return new THREE.CylinderGeometry(r, r, h, 32);
+    }
+
+    document.getElementById('btn-apply-conn').onclick = () => {
+      const a = parts[+document.getElementById('conn-part-a').value];
+      const b = parts[+document.getElementById('conn-part-b').value];
+      if (!a || !b || a === b) return toast('Selecione duas peças diferentes (Peça A e Peça B).');
+
+      const sh = document.getElementById('conn-shape').value;
+      const r = Math.max(1, (+document.getElementById('conn-dia').value || 8) / 2);
+      const tol = Math.max(0.1, +document.getElementById('conn-tol').value || 0.3);
+      const h = r * 3.2;
+
+      a.updateMatrixWorld(true); b.updateMatrixWorld(true);
+      const cA = new THREE.Vector3(), cB = new THREE.Vector3();
+      new THREE.Box3().setFromObject(a).getCenter(cA);
+      new THREE.Box3().setFromObject(b).getCenter(cB);
+
+      const dir = new THREE.Vector3().subVectors(cB, cA);
+      if (dir.lengthSq() < 0.001) dir.set(0, 1, 0);
+      dir.normalize();
+
+      const mid = new THREE.Vector3().addVectors(cA, cB).multiplyScalar(0.5);
+      const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+
+      try {
+        const geoA = prepCSG(a.geometry); geoA.applyMatrix4(a.matrixWorld); const bA = new Brush(geoA); bA.updateMatrixWorld(true);
+        const geoB = prepCSG(b.geometry); geoB.applyMatrix4(b.matrixWorld); const bB = new Brush(geoB); bB.updateMatrixWorld(true);
+
+        const pinGeo = prepCSG(makePinGeo(sh, Math.max(0.8, r - tol * 0.5), h)); pinGeo.applyQuaternion(quat);
+        const pinB = new Brush(pinGeo); pinB.position.copy(mid); pinB.updateMatrixWorld(true);
+
+        const holeGeo = prepCSG(makePinGeo(sh, r + tol * 0.5, h + 3)); holeGeo.applyQuaternion(quat);
+        const holeB = new Brush(holeGeo); holeB.position.copy(mid); holeB.updateMatrixWorld(true);
+
+        if (connMethod === 'pinA') {
+          a.geometry.dispose(); b.geometry.dispose();
+          a.geometry = csgEval.evaluate(bA, pinB, ADDITION).geometry;
+          b.geometry = csgEval.evaluate(bB, holeB, SUBTRACTION).geometry;
+          toast(`Pino fundido em "${a.userData.name}" e furo em "${b.userData.name}"!`);
+        } else if (connMethod === 'holeA') {
+          a.geometry.dispose(); b.geometry.dispose();
+          a.geometry = csgEval.evaluate(bA, holeB, SUBTRACTION).geometry;
+          b.geometry = csgEval.evaluate(bB, pinB, ADDITION).geometry;
+          toast(`Furo em "${a.userData.name}" e pino fundido em "${b.userData.name}"!`);
+        } else {
+          a.geometry.dispose(); b.geometry.dispose();
+          a.geometry = csgEval.evaluate(bA, holeB, SUBTRACTION).geometry;
+          b.geometry = csgEval.evaluate(bB, holeB, SUBTRACTION).geometry;
+          const freePin = createPart(pinGeo.clone(), `Pino Duplo (${sh})`, '#0ea5e9');
+          freePin.position.copy(mid).add(new THREE.Vector3(0, 12, 0));
+          addPart(freePin, false);
+          toast('Furo duplo feito em A e B + Pino solto criado!');
+        }
+
+        [a, b].forEach(p => {
+          p.position.set(0,0,0); p.rotation.set(0,0,0); p.scale.set(1,1,1); p.updateMatrixWorld(true);
+          const n = p.geometry.attributes.position.count, c = new THREE.Color(p.userData.color), arr = new Float32Array(n*3);
+          for (let i = 0; i < n; i++) { arr[i*3]=c.r; arr[i*3+1]=c.g; arr[i*3+2]=c.b; }
+          p.geometry.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+          p.geometry.computeVertexNormals();
+        });
+        renderParts(); pushHistory();
+      } catch (e) { console.error(e); toast('Erro ao gerar o encaixe CSG. Verifique o console (F12).'); }
+    };
+      // ===== CONECTORES ONDE CLICAR =====
+    let pendente = null; // aguardando o furo (ou pino) em outra peça
+
+    const medidas = () => ({
+      forma: document.getElementById('conn-shape').value,
+      r: Math.max(1, (+document.getElementById('conn-dia').value || 8) / 2),
+      tol: Math.max(0.1, +document.getElementById('conn-tol').value || 0.3)
+    });
+
+    // Geometria em coordenadas da cena, mantendo as cores
+    function naCena(geo, matriz, cor) {
+      const g = geo.index ? geo.toNonIndexed() : geo.clone();
+      Object.keys(g.attributes).forEach(k => { if (k !== 'position' && !(k === 'color' && !cor)) g.deleteAttribute(k); });
+      if (matriz) g.applyMatrix4(matriz);
+      if (cor) {
+        const c = new THREE.Color(cor), arr = new Float32Array(g.attributes.position.count * 3);
+        for (let i = 0; i < arr.length; i += 3) arr.set([c.r, c.g, c.b], i);
+        g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      }
+      g.computeVertexNormals();
+      return g;
+    }
+
+    // n = direção que sai da superfície; o pino cresce para fora, o furo entra
+    function encaixar(mesh, ponto, n, pino) {
+      const { forma, r, tol } = medidas();
+      const dentro = 1, comprimento = r * 1.6 + (pino ? 0 : 1) + dentro;
+      const peca = makePinGeo(forma, pino ? r - tol / 2 : r + tol / 2, comprimento);
+      peca.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n));
+      const meio = ponto.clone().addScaledVector(n, (pino ? 1 : -1) * (comprimento / 2 - dentro));
+      peca.translate(meio.x, meio.y, meio.z);
+
+      mesh.updateMatrixWorld(true);
+      const base = naCena(mesh.geometry, mesh.matrixWorld);
+      const extra = naCena(peca, null, mesh.userData.color);
+      let saida;
+      if (pino) {
+        saida = mergeGeometries([base, extra], false); // o fatiador une os volumes
+      } else {
+        const a = new Brush(base), b = new Brush(extra);
+        a.updateMatrixWorld(true); b.updateMatrixWorld(true);
+        const antes = csgEval.attributes;
+        csgEval.attributes = ['position', 'normal', 'color'];
+        try { saida = csgEval.evaluate(a, b, SUBTRACTION).geometry; }
+        finally { csgEval.attributes = antes; }
+      }
+      mesh.geometry.dispose(); mesh.geometry = saida;
+      mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.set(1, 1, 1);
+      mesh.updateMatrixWorld(true);
+    }
+
+    function terminar(msg) { pendente = null; pushHistory(); renderParts(); toast(msg); }
+
+    window.addEventListener('pointerdown', e => {
+      if (activeSection !== 'connectors' || desmembrando || e.button !== 0 || e.target !== renderer.domElement) return;
+      const hit = getHit(e); if (!hit) return;
+      e.stopPropagation(); transformCtrl.detach();
+      const mesh = hit.object, p = hit.point.clone();
+      const n = hit.face.normal.clone().transformDirection(mesh.matrixWorld).normalize();
+      if (n.dot(ray.ray.direction) > 0) n.negate(); // normal invertida no arquivo
+      const primeiroPino = connMethod === 'pinA';
+      try {
+        if (pendente) {
+          if (mesh === pendente.mesh) return toast('Clique em outra peça, ou aperte Esc.');
+          encaixar(mesh, p, n, connMethod === 'holeA');
+          return terminar('Encaixe completo!');
+        }
+        // Há outra peça encostada nesse ponto?
+        const sonda = new THREE.Raycaster(p.clone().addScaledVector(n, -1.5), n, 0, 3);
+        const vizinha = sonda.intersectObjects(parts.filter(q => q !== mesh), false)[0]?.object;
+        encaixar(mesh, p, n, primeiroPino);
+        if (vizinha) {
+          encaixar(vizinha, p, n.clone().negate(), connMethod === 'holeA');
+          return terminar('Encaixe criado nas duas peças!');
+        }
+        pendente = { mesh }; pushHistory(); renderParts();
+        toast(connMethod === 'holeA' ? 'Furo feito. Clique onde vai o pino (Esc para parar).'
+          : (primeiroPino ? 'Pino preso.' : 'Furo feito.') + ' Clique na outra peça para o furo (Esc para parar).');
+      } catch (err) {
+        console.error('[Love3D] Conector:', err);
+        pendente = null; toast('Não consegui fazer o encaixe: ' + err.message);
+      }
+    }, true);
+
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && pendente) { pendente = null; toast('Pronto.'); } });
+    document.getElementById('btn-apply-conn').onclick = () => toast('Clique na peça, no ponto onde quer o conector.');
+
+
+
+    document.getElementById('btn-add-pin').onclick = () => {
+      const sh = document.getElementById('conn-shape').value;
+      const r = Math.max(1, (+document.getElementById('conn-dia').value || 8) / 2);
+      const m = createPart(makePinGeo(sh, r, r * 3.2), `Pino ${sh}`, '#0ea5e9');
+      dropToFloor(m); addPart(m, true); pushHistory(); toast('Pino adicionado!');
+    };
+
+    document.getElementById('btn-tol-test').onclick = () => {
+      const tol = Math.max(0.1, +document.getElementById('conn-tol').value || 0.3);
+      const sh = document.getElementById('conn-shape').value;
+      const baseA = new THREE.BoxGeometry(24, 14, 24);
+      const pinG = makePinGeo(sh, Math.max(2, 4 - tol * 0.5), 14); pinG.translate(0, 12, 0);
+      const mA = createPart(cleanAndMerge([baseA, pinG]), `Teste Pino (${tol}mm)`, '#f97316');
+      mA.position.set(-22, 0, 0); dropToFloor(mA);
+
+      const block = new Brush(prepCSG(new THREE.BoxGeometry(24, 14, 24))); block.updateMatrixWorld(true);
+      const hole = new Brush(prepCSG(makePinGeo(sh, 4 + tol * 0.5, 18))); hole.position.set(0, 2, 0); hole.updateMatrixWorld(true);
+      const res = csgEval.evaluate(block, hole, SUBTRACTION);
+      const mB = createPart(res.geometry, `Teste Furo (${tol}mm)`, '#0ea5e9');
+      mB.position.set(22, 0, 0); dropToFloor(mB);
+
+      addPart(mA, false); addPart(mB, true); fitAll(); pushHistory();
+      toast(`Peças de teste criadas com folga de ${tol}mm!`);
+    };
+
+    function updatePlateNav(groups) {
+      const nav = document.getElementById('plate-nav'); if (!nav) return;
+      nav.innerHTML = `<button class="ftool active" data-plate="all">Todos</button>`;
+      groups.forEach((items, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'ftool'; btn.textContent = `Placa ${i + 1}`;
+        btn.onclick = () => {
+          nav.querySelectorAll('.ftool').forEach(b => b.classList.remove('active')); btn.classList.add('active');
+          const b = new THREE.Box3(); items.forEach(p => { p.updateMatrixWorld(true); b.expandByObject(p); });
+          focusBox(b, 1.45);
+        };
+        nav.appendChild(btn);
+      });
+      nav.querySelector('[data-plate="all"]').onclick = () => {
+        nav.querySelectorAll('.ftool').forEach(b => b.classList.remove('active'));
+        nav.querySelector('[data-plate="all"]').classList.add('active'); fitAll();
+      };
+    }
+
+    function drawPlatesForGroups(groups) {
+      extraPlatesGroup.clear();
+      const gap = 42, cols = Math.min(groups.length, 3), rows = Math.ceil(groups.length / cols);
+      const stepX = bedSize.x + gap, stepZ = bedSize.z + gap;
+      const margin = +document.getElementById('printer-margin').value || 10;
+      const itemGap = +document.getElementById('model-gap').value || 10;
+
+      groups.forEach((items, i) => {
+        const r = Math.floor(i / cols), c = i % cols;
+        const plateX = (c - (cols - 1) / 2) * stepX, plateZ = (r - (rows - 1) / 2) * stepZ;
+        const plateColor = items[0]?.userData?.color || '#f97316';
+        extraPlatesGroup.add(makePlateGroup(plateX, plateZ, plateColor));
+
+        const usableW = bedSize.x - margin * 2;
+        const measured = items.map(p => {
+          p.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(p);
+          const sz = new THREE.Vector3(), ct = new THREE.Vector3(); b.getSize(sz); b.getCenter(ct);
+          return { p, sz, ct };
+        });
+
+        const gridRows = [[]]; let rowW = 0;
+        measured.forEach(it => {
+          if (gridRows[gridRows.length - 1].length > 0 && rowW + it.sz.x + itemGap > usableW) { gridRows.push([]); rowW = 0; }
+          gridRows[gridRows.length - 1].push(it);
+          rowW += it.sz.x + (gridRows[gridRows.length - 1].length > 1 ? itemGap : 0);
+        });
+        const totalD = gridRows.reduce((s, gr) => s + Math.max(...gr.map(x => x.sz.z)), 0) + (gridRows.length - 1) * itemGap;
+        let cz = -totalD / 2;
+        gridRows.forEach(gr => {
+          const rW = gr.reduce((s, x) => s + x.sz.x, 0) + (gr.length - 1) * itemGap;
+          const rD = Math.max(...gr.map(x => x.sz.z));
+          let cx = -rW / 2;
+          gr.forEach(it => {
+            it.p.position.x += (plateX + cx + it.sz.x / 2) - it.ct.x;
+            it.p.position.z += (plateZ + cz + rD / 2) - it.ct.z;
+            dropToFloor(it.p); cx += it.sz.x + itemGap;
+          });
+          cz += rD + itemGap;
+        });
+      });
+
+      updatePlateNav(groups); bedGroup.visible = false;
+    }
+
+    function splitByColor() {
+      if (!parts.length) return toast('Nenhuma peça para separar.');
+      const colors = [...new Set(parts.map(p => p.userData.color))];
+      const groups = colors.map(col => parts.filter(p => p.userData.color === col));
+      drawPlatesForGroups(groups); fitAll(); pushHistory();
+      toast(`Separado em ${colors.length} base(s), uma para cada cor!`);
+    }
+    document.getElementById('btn-split-color').onclick = splitByColor;
+    document.getElementById('btn-one-plate-color').onclick = splitByColor;
+    document.getElementById('btn-fit-printer').onclick = () => {
+      if (!parts.length) return toast('Nenhuma peça na cena.');
+      drawPlatesForGroups([parts.filter(p => p.visible)]); fitAll(); pushHistory();
+      toast(`Organizado para ${bedSize.x}×${bedSize.z}mm!`);
+    };
+
+    document.getElementById('btn-assemble').onclick = () => {
+      extraPlatesGroup.clear(); bedGroup.visible = true;
+      parts.forEach(p => { if (p.userData.origPos) p.position.copy(p.userData.origPos); });
+      isExploded = false; fitAll(); pushHistory(); toast('Peças remontadas na base principal!');
+    };
+    function toggleExplode() {
+      isExploded = !isExploded;
+      parts.forEach((p, i) => {
+        if (!p.userData.origPos) p.userData.origPos = p.position.clone();
+        p.position.y = isExploded ? p.userData.origPos.y + i * 24 : p.userData.origPos.y;
+      });
+      pushHistory();
+    }
+    document.getElementById('btn-explode').onclick = toggleExplode;
+    document.getElementById('btn-toggle-join').onclick = toggleExplode;
+    document.getElementById('btn-arrange').onclick = () => {
+      if (!parts.length) return toast('Nenhuma peça na mesa.');
+      drawPlatesForGroups([parts.filter(p => p.visible)]); fitAll(); pushHistory(); toast('Peças organizadas!');
+    };
+    document.getElementById('btn-recalc-normals').onclick = () => {
+      if (selectedPart) { selectedPart.geometry.computeVertexNormals(); toast('Normais recalculadas!'); }
+    };
+
+    // ===== IMPORTAÇÃO =====
+    function normalizeAdd(m) {
+      m.geometry.computeBoundingBox();
+      const b = m.geometry.boundingBox, s = new THREE.Vector3(), c = new THREE.Vector3();
+      b.getSize(s); b.getCenter(c);
+      m.geometry.translate(-c.x, -c.y, -c.z);
+      const maxD = Math.max(s.x, s.y, s.z);
+      if (maxD > 0 && (maxD < 5 || maxD > 350)) m.geometry.scale(90 / maxD, 90 / maxD, 90 / maxD);
+      dropToFloor(m); m.userData.origPos = m.position.clone(); addPart(m, false);
+    }
+
+    // Pintura do Bambu/Orca (atributo paint_color)
+    function decodePaint(code, tri, base, palette, emit) {
+      let cur = code.length - 1;
+      const next = () => cur < 0 ? -1 : parseInt(code[cur--], 16);
+      const mid = (a, b) => [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2];
+      (function walk(a, b, c, depth) {
+        const n = next();
+        if (!(n >= 0) || depth > 12) return emit(a, b, c, base);
+        const splits = n & 3, sp = n >> 2;
+        if (!splits) {
+          let ext = sp - 1;
+          if (sp === 3) ext = 2 + Math.max(0, next());
+          return emit(a, b, c, palette[ext] || base);
+        }
+        const v = [a, b, c], p = v[sp % 3], q = v[(sp+1) % 3], r = v[(sp+2) % 3];
+        const pq = mid(p, q), qr = mid(q, r), rp = mid(r, p), d = depth + 1;
+        if (splits === 1) { walk(p, q, qr, d); walk(p, qr, r, d); }
+        else if (splits === 2) { walk(p, q, qr, d); walk(p, qr, rp, d); walk(rp, qr, r, d); }
+        else { walk(p, pq, rp, d); walk(pq, q, qr, d); walk(rp, qr, r, d); walk(pq, qr, rp, d); }
+      })(...tri, 0);
+    }
+
+    async function read3MF(buf, fileName) {
+      const zip = await JSZip.loadAsync(buf);
+      const names = Object.keys(zip.files);
+      console.log('[Love3D] Conteúdo do 3MF:', names);
+      const norm = p => p.replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase();
+      const tags = (el, t) => Array.from(el.getElementsByTagNameNS('*', t));
+      const xml = async n => new DOMParser().parseFromString(await zip.files[n].async('text'), 'application/xml');
+      const hex = c => '#' + c.replace('#', '').slice(0, 6);
+
+      let palette = [];
+      const cfg = names.find(n => n.endsWith('project_settings.config'));
+      if (cfg) {
+        try { palette = (JSON.parse(await zip.files[cfg].async('text')).filament_colour || []).map(hex); }
+        catch (e) { console.warn('[Love3D] Cores não lidas:', e); }
+      }
+      const extruder = new Map();
+      const ms = names.find(n => n.endsWith('model_settings.config'));
+      if (ms) {
+        const doc = await xml(ms);
+        [...tags(doc, 'object'), ...tags(doc, 'part')].forEach(node => {
+          const meta = Array.from(node.children).find(ch => ch.getAttribute('key') === 'extruder');
+          if (meta) extruder.set(node.getAttribute('id'), palette[meta.getAttribute('value') - 1]);
+        });
+      }
+
+      const objects = new Map(), colors = new Map(), items = [];
+      for (const name of names.filter(n => n.toLowerCase().endsWith('.model'))) {
+        const np = norm(name), doc = await xml(name);
+        ['basematerials', 'colorgroup'].forEach(t => tags(doc, t).forEach(g => {
+          Array.from(g.children).forEach((c, i) => {
+            const v = c.getAttribute('displaycolor') || c.getAttribute('color');
+            if (v) colors.set(`${np}|${g.getAttribute('id')}|${i}`, hex(v));
+          });
+        }));
+        tags(doc, 'object').forEach(o => objects.set(`${np}|${o.getAttribute('id')}`, { o, np }));
+        tags(doc, 'build').forEach(b => tags(b, 'item').forEach(i => items.push({
+          key: `${np}|${i.getAttribute('objectid')}`, tf: i.getAttribute('transform')
+        })));
+      }
+
+      const matrix = s => {
+        const m = new THREE.Matrix4();
+        if (!s) return m;
+        const a = s.trim().split(/\s+/).map(Number);
+        return m.set(a[0],a[3],a[6],a[9], a[1],a[4],a[7],a[10], a[2],a[5],a[8],a[11], 0,0,0,1);
+      };
+
+      const found = [];
+      function spawn(key, mat, inherited, depth) {
+        const entry = objects.get(key);
+        if (!entry || depth > 8) return;
+        const { o, np } = entry, id = o.getAttribute('id');
+        const own = extruder.get(id) || inherited;
+        tags(o, 'component').forEach(c => {
+          const path = c.getAttribute('p:path') || c.getAttribute('path');
+          spawn(`${path ? norm(path) : np}|${c.getAttribute('objectid')}`,
+            mat.clone().multiply(matrix(c.getAttribute('transform'))), own, depth + 1);
+        });
+        const mesh = tags(o, 'mesh')[0];
+        if (!mesh) return;
+        const verts = tags(mesh, 'vertex').map(v => ['x','y','z'].map(k => +v.getAttribute(k)));
+        const pid = o.getAttribute('pid'), pindex = o.getAttribute('pindex');
+        const base = own || colors.get(`${np}|${pid}|${pindex}`) || palette[0] || '#dc2626';
+        const pos = [], col = [], tmp = new THREE.Color();
+        const emit = (a, b, c, h) => {
+          tmp.set(h); pos.push(...a, ...b, ...c);
+          for (let k = 0; k < 3; k++) col.push(tmp.r, tmp.g, tmp.b);
+        };
+        tags(mesh, 'triangle').forEach(t => {
+          const tri = ['v1','v2','v3'].map(k => verts[+t.getAttribute(k)]);
+          if (tri.some(v => !v)) return;
+          const paint = t.getAttribute('paint_color');
+          if (paint) return decodePaint(paint, tri, base, palette, emit);
+          const c = colors.get(`${np}|${t.getAttribute('pid') || pid}|${t.getAttribute('p1') ?? pindex}`);
+          emit(...tri, c || base);
+        });
+        if (!pos.length) return;
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+        g.applyMatrix4(mat);
+        g.rotateX(-Math.PI / 2); // Z para cima (3MF) -> Y para cima (tela)
+        found.push({ g, color: base, name: o.getAttribute('name') || `${fileName.replace(/\.3mf$/i, '')} ${found.length + 1}` });
+      }
+      items.forEach(i => spawn(i.key, matrix(i.tf), null, 0));
+      if (!items.length) objects.forEach((v, k) => spawn(k, new THREE.Matrix4(), null, 0));
+
+      if (!found.length) {
+        throw new Error(names.some(n => n.endsWith('.gcode'))
+          ? 'este 3MF está fatiado e não contém o modelo.'
+          : 'nenhuma malha encontrada no 3MF.');
+      }
+
+      // Centraliza o conjunto, mantendo a posição relativa das peças
+      const all = new THREE.Box3();
+      found.forEach(f => { f.g.computeBoundingBox(); all.union(f.g.boundingBox); });
+      const c = all.getCenter(new THREE.Vector3()), size = all.getSize(new THREE.Vector3());
+      const maxD = Math.max(size.x, size.y, size.z), sc = maxD > 0 && maxD < 5 ? 90 / maxD : 1;
+      found.forEach(f => {
+        f.g.translate(-c.x, -all.min.y, -c.z); f.g.scale(sc, sc, sc);
+        const m = createPart(f.g, f.name, f.color);
+        m.userData.origPos = m.position.clone(); addPart(m, false);
+      });
+      return found.length;
+    }
+
+    async function importFile(file) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (!['stl','obj','glb','gltf','3mf'].includes(ext)) return toast(`Formato .${ext} não suportado.`);
+      if (hasDemo) { clearScene(); hasDemo = false; }
+      document.getElementById('file-info').textContent = file.name;
+      document.getElementById('file-size-label').textContent = (file.size / 1048576).toFixed(2) + ' MB';
+      let loaded = 0;
+      const addMeshes = (root, color) => root.traverse(ch => {
+        if (!ch.isMesh) return;
+        const c = ch.material?.color ? '#' + ch.material.color.getHexString() : color;
+        normalizeAdd(createPart(ch.geometry, ch.name || file.name, c)); loaded++;
+      });
+      try {
+        const buf = await file.arrayBuffer();
+        if (ext === 'stl') {
+          normalizeAdd(createPart(new STLLoader().parse(buf), file.name.replace(/\.stl$/i, ''), '#dc2626'));
+          loaded = 1;
+        } else if (ext === 'obj') {
+          addMeshes(new OBJLoader().parse(new TextDecoder().decode(buf)), '#0ea5e9');
+        } else if (ext === '3mf') {
+          loaded = await read3MF(buf, file.name);
+        } else {
+          const gltf = await new Promise((ok, fail) => new GLTFLoader().parse(buf, '', ok, fail));
+          addMeshes(gltf.scene, '#6366f1');
+        }
+        if (!loaded) return toast('Nenhuma malha encontrada no arquivo.');
+        selectPart(parts[0]); fitAll(); pushHistory();
+        toast(`${loaded} peça(s) importada(s)!`);
+      } catch (err) {
+        console.error('[Love3D] Erro na importação:', err);
+        toast('Erro ao abrir: ' + err.message);
+      }
+    }
+const importBase = importFile;
+    const FORMATOS = ['3mf', 'stl', 'obj', 'glb', 'gltf', 'ply', 'amf', 'zip'];
+    document.getElementById('file-input').accept = FORMATOS.map(f => '.' + f).join(',');
+    document.querySelector('#upload-box strong').textContent = 'Importar modelo ou ZIP';
+
+    async function importExtra(file, ext) {
+      const buf = await file.arrayBuffer();
+      if (hasDemo) { clearScene(); hasDemo = false; }
+      const antes = parts.length, nome = file.name.replace(/\.\w+$/, '');
+      if (ext === 'ply') {
+        const { PLYLoader } = await import('three/addons/loaders/PLYLoader.js');
+        normalizeAdd(createPart(new PLYLoader().parse(buf), nome, '#dc2626'));
+      } else {
+        const { AMFLoader } = await import('three/addons/loaders/AMFLoader.js');
+        new AMFLoader().parse(buf).traverse(ch => {
+          if (ch.isMesh) normalizeAdd(createPart(ch.geometry.clone(), ch.name || nome, '#0ea5e9'));
+        });
+      }
+      if (parts.length === antes) return toast('Nenhuma malha encontrada.');
+      selectPart(parts[antes]); fitAll(); pushHistory(); toast('Modelo importado!');
+    }
+
+    async function importZip(file, nivel) {
+      const zip = await JSZip.loadAsync(await file.arrayBuffer());
+      const nomes = Object.keys(zip.files).filter(n => !zip.files[n].dir && !n.startsWith('__MACOSX'));
+      // ZIP que na verdade é um 3MF
+      if (nomes.some(n => /(^|\/)3D\/.*\.model$/i.test(n)))
+        return importBase(new File([file], file.name.replace(/(\.3mf)?\.zip$/i, '') + '.3mf'));
+
+      const modelos = nomes.filter(n => FORMATOS.includes(n.split('.').pop().toLowerCase()));
+      if (!modelos.length) {
+        console.log('[Love3D] Conteúdo do ZIP:', nomes);
+        return toast('O ZIP não tem modelo em formato suportado.');
+      }
+      const antes = parts.length;
+      for (const n of modelos) {
+        const blob = await zip.files[n].async('blob');
+        await importFile(new File([blob], n.split('/').pop()), nivel + 1);
+      }
+      fitAll();
+      toast(`${parts.length - antes} peça(s) importada(s) do ZIP.`);
+    }
+
+    importFile = async (file, nivel = 0) => {
+      const ext = file.name.split('.').pop().toLowerCase();
+      try {
+        if (ext === 'zip') return nivel > 2 ? undefined : await importZip(file, nivel);
+        if (ext === 'ply' || ext === 'amf') return await importExtra(file, ext);
+        return await importBase(file);
+      } catch (err) {
+        console.error('[Love3D] Erro na importação:', err);
+        toast('Erro ao abrir ' + file.name + ': ' + err.message);
+      }
+    };
+    decodePaint = function (code, tri, base, palette, emit) {
+      let cur = code.length - 1;
+      const next = () => cur < 0 ? -1 : parseInt(code[cur--], 16);
+      const mid = (a, b) => [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2];
+      (function walk(a, b, c, depth) {
+        const n = next();
+        if (!(n >= 0) || depth > 16) return emit(a, b, c, base);
+        const splits = n & 3, sp = n >> 2;
+        if (!splits) {
+          const state = sp === 3 ? 3 + Math.max(0, next()) : sp;
+          return emit(a, b, c, palette[state - 1] || base);
+        }
+        const v = [a, b, c], i = v[sp % 3], j = v[(sp+1) % 3], k = v[(sp+2) % 3];
+        let filhos;
+        if (splits === 1) {
+          const m = mid(j, k);
+          filhos = [[i, j, m], [m, k, i]];
+        } else if (splits === 2) {
+          const ij = mid(i, j), ki = mid(k, i);
+          filhos = [[i, ij, ki], [ij, j, ki], [j, k, ki]];
+        } else {
+          const ij = mid(i, j), jk = mid(j, k), ki = mid(k, i);
+          filhos = [[i, ij, ki], [ij, j, jk], [jk, k, ki], [ij, jk, ki]];
+        }
+        // O arquivo guarda os filhos do último para o primeiro
+        for (let f = filhos.length - 1; f >= 0; f--) walk(...filhos[f], depth + 1);
+      })(...tri, 0);
+    };
+
+    // ===== UMA ABA POR PEÇA =====
+    let isolada = null;
+
+    function mostrar(peca) {
+      isolada = peca;
+      parts.forEach(p => p.visible = !peca || p === peca);
+      bedGroup.position.set(0, 0, 0);
+      bedGroup.visible = true;
+      extraPlatesGroup.visible = !peca;
+      if (peca) {
+        const box = new THREE.Box3().setFromObject(peca), c = box.getCenter(new THREE.Vector3());
+        bedGroup.position.set(c.x, box.min.y, c.z); // a base vai para baixo da peça
+        selectPart(peca); focusBox(box);
+      } else { renderParts(); fitAll(); }
+    }
+
+    function desenharAbas() {
+      const nav = document.getElementById('plate-nav');
+      if (isolada && !parts.includes(isolada)) {
+        isolada = null; bedGroup.position.set(0, 0, 0); extraPlatesGroup.visible = true;
+      }
+      nav.innerHTML = '';
+      [null, ...parts].forEach((p, i) => {
+        const b = document.createElement('button');
+        b.className = 'ftool' + (p === isolada ? ' active' : '');
+        b.textContent = p ? `Peça ${i}` : 'Todas';
+        if (p) b.title = p.userData.name;
+        b.onclick = () => mostrar(p);
+        nav.appendChild(b);
+      });
+    }
+
+    const renderBase = renderParts;
+    renderParts = () => { renderBase(); desenharAbas(); };
+    updatePlateNav = desenharAbas;
+    document.getElementById('parts-list').addEventListener('click', e => {
+      if (!e.target.dataset.a && selectedPart) mostrar(selectedPart);
+    });
+    desenharAbas();
+     // ===== DIVIDIR EM MESAS =====
+    const caixa = lista => lista.reduce((b, p) => b.expandByObject(p), new THREE.Box3());
+
+    function organizarMesas() {
+      if (!parts.length) return;
+      mostrar(null);
+      // Peças do mesmo arquivo que se encostam ficam juntas (boneco montado)
+      let grupos = [];
+      parts.forEach(p => {
+        p.updateMatrixWorld(true);
+        const b = caixa([p]).expandByScalar(0.5);
+        const perto = grupos.filter(g => g.some(q => q.userData.lote === p.userData.lote && caixa([q]).intersectsBox(b)));
+        grupos = grupos.filter(g => !perto.includes(g)).concat([[p, ...perto.flat()]]);
+      });
+      const margem = +document.getElementById('printer-margin').value || 5;
+      const gap = +document.getElementById('model-gap').value || 6;
+      const W = bedSize.x - margem * 2, D = bedSize.z - margem * 2;
+      const itens = grupos.map(g => {
+        const b = caixa(g);
+        return { g, b, s: b.getSize(new THREE.Vector3()) };
+      }).sort((a, b) => b.s.z - a.s.z);
+
+      const mesas = [];
+      const nova = sozinho => { const m = { itens: [], x: 0, z: 0, linha: 0, sozinho }; mesas.push(m); return m; };
+      itens.forEach(it => {
+        const montado = it.g.length > 1;
+        const tenta = m => {
+          let { x, z, linha } = m;
+          if (x + it.s.x > W) { x = 0; z += linha + gap; linha = 0; }
+          if (x + it.s.x > W || z + it.s.z > D) return false;
+          m.itens.push({ it, x, z });
+          m.x = x + it.s.x + gap; m.z = z; m.linha = Math.max(linha, it.s.z);
+          return true;
+        };
+        if (!montado && mesas.some(m => !m.sozinho && tenta(m))) return;
+        const m = nova(montado);
+        if (!tenta(m)) m.itens.push({ it, x: (W - it.s.x) / 2, z: (D - it.s.z) / 2 });
+      });
+
+      extraPlatesGroup.clear(); bedGroup.visible = false;
+      const cols = Math.ceil(Math.sqrt(mesas.length));
+      let grandes = 0;
+      mesas.forEach((m, i) => {
+        const px = (i % cols) * (bedSize.x + 40), pz = Math.floor(i / cols) * (bedSize.z + 40);
+        extraPlatesGroup.add(makePlateGroup(px, pz));
+        // centraliza o conteúdo na mesa
+        const usoX = Math.max(...m.itens.map(o => o.x + o.it.s.x));
+        const usoZ = Math.max(...m.itens.map(o => o.z + o.it.s.z));
+        m.itens.forEach(({ it, x, z }) => {
+          if (it.s.x > bedSize.x || it.s.z > bedSize.z || it.s.y > bedSize.y) grandes++;
+          const d = new THREE.Vector3(px - usoX / 2 + x, 0, pz - usoZ / 2 + z).sub(it.b.min);
+          it.g.forEach(p => { p.position.add(d); p.updateMatrixWorld(true); p.userData.origPos = p.position.clone(); });
+        });
+      });
+      fitAll(); pushHistory();
+      toast(grandes ? `${grandes} item(ns) maior(es) que a impressora: corte ou reduza.` : `${mesas.length} mesa(s) organizada(s).`);
+    }
+    document.getElementById('btn-fit-printer').onclick = organizarMesas;
+    document.getElementById('btn-arrange').onclick = organizarMesas;
+
+    let lote = 0;
+    const importAnterior = importFile;
+    importFile = async (file, nivel = 0) => {
+      const antigas = new Set(parts);
+      await importAnterior(file, nivel);
+      if (!/\.zip$/i.test(file.name)) { lote++; parts.forEach(p => { if (!antigas.has(p)) p.userData.lote = lote; }); }
+      if (nivel === 0 && parts.some(p => !antigas.has(p))) organizarMesas();
+    };
+
+    // ===== DESMEMBRAR TOCANDO NA PEÇA =====
+    let desmembrando = false;
+    const vizinhos = new WeakMap();
+    const contorno = new THREE.LineSegments(new THREE.BufferGeometry(),
+      new THREE.LineBasicMaterial({ color: 0xff7a1a, depthTest: false }));
+    contorno.renderOrder = 100; contorno.frustumCulled = false; contorno.visible = false; scene.add(contorno);
+
+    const botao = document.createElement('button');
+    botao.className = 'ftool'; botao.textContent = 'Desmembrar';
+    document.getElementById('plate-nav').before(botao);
+    botao.onclick = () => {
+      desmembrando = !desmembrando;
+      botao.classList.toggle('active', desmembrando);
+      contorno.visible = false; brushCursor.visible = false; transformCtrl.detach();
+      toast(desmembrando ? 'Toque na parte que quer separar.' : 'Desmembrar desligado.');
+    };
+
+    // Região = triângulos da mesma cor ligados entre si
+    function regiao(mesh, face) {
+      const geo = mesh.geometry, p = geo.attributes.position.array, c = geo.attributes.color.array;
+      const chave = v => `${p[v*3].toFixed(3)},${p[v*3+1].toFixed(3)},${p[v*3+2].toFixed(3)}`;
+      let mapa = vizinhos.get(geo);
+      if (!mapa) {
+        mapa = new Map();
+        for (let v = 0; v < p.length / 3; v++) {
+          const k = chave(v);
+          if (!mapa.has(k)) mapa.set(k, []);
+          mapa.get(k).push(Math.floor(v / 3));
+        }
+        vizinhos.set(geo, mapa);
+      }
+      const igual = f => [0, 1, 2].every(k => Math.abs(c[f*9+k] - c[face*9+k]) < 0.01);
+      const vistos = new Set([face]), fila = [face];
+      while (fila.length) {
+        const f = fila.pop();
+        for (let k = 0; k < 3; k++) for (const o of mapa.get(chave(f*3+k)))
+          if (!vistos.has(o) && igual(o)) { vistos.add(o); fila.push(o); }
+      }
+      return { vistos, chave };
+    }
+
+    let ultima = '';
+    renderer.domElement.addEventListener('pointermove', e => {
+      const hit = desmembrando && !e.buttons && getHit(e);
+      if (!hit) { contorno.visible = false; ultima = ''; return; }
+      brushCursor.visible = false;
+      const id = hit.object.uuid + hit.faceIndex;
+      if (id === ultima) return;
+      ultima = id;
+      const { vistos, chave } = regiao(hit.object, hit.faceIndex);
+      const pos = hit.object.geometry.attributes.position, bordas = new Map();
+      vistos.forEach(f => [0, 1, 2].forEach(k => {
+        const a = f*3 + k, b = f*3 + (k+1) % 3, key = [chave(a), chave(b)].sort().join('|');
+        bordas.has(key) ? bordas.delete(key) : bordas.set(key, [a, b]);
+      }));
+      const pts = [...bordas.values()].flat().map(v =>
+        new THREE.Vector3().fromBufferAttribute(pos, v).applyMatrix4(hit.object.matrixWorld));
+      contorno.geometry.dispose();
+      contorno.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+      contorno.visible = true;
+    });
+
+    window.addEventListener('pointerdown', e => {
+      if (!desmembrando || e.button !== 0 || e.target !== renderer.domElement) return;
+      const hit = getHit(e); if (!hit) return;
+      e.stopPropagation();
+      const m = hit.object, { vistos } = regiao(m, hit.faceIndex);
+      const total = m.geometry.attributes.position.count / 3;
+      if (vistos.size === total) return toast('Esta peça já é uma parte só.');
+      const parte = dentro => {
+        const g = new THREE.BufferGeometry();
+        ['position', 'color'].forEach(n => {
+          const src = m.geometry.attributes[n].array, out = [];
+          for (let f = 0; f < total; f++) if (vistos.has(f) === dentro)
+            for (let k = 0; k < 9; k++) out.push(src[f*9+k]);
+          g.setAttribute(n, new THREE.Float32BufferAttribute(out, 3));
+        });
+        return g;
+      };
+      const c = m.geometry.attributes.color, i = hit.faceIndex * 3;
+      const cor = '#' + new THREE.Color(c.getX(i), c.getY(i), c.getZ(i)).getHexString();
+      const nova = createPart(parte(true), `${m.userData.name} (parte)`, cor);
+      nova.position.copy(m.position); nova.quaternion.copy(m.quaternion); nova.scale.copy(m.scale);
+      nova.userData.lote = m.userData.lote;
+      const resto = createPart(parte(false), m.userData.name, m.userData.color);
+      m.geometry.dispose(); m.geometry = resto.geometry;
+      contorno.visible = false; ultima = '';
+      addPart(nova, false); pushHistory(); toast('Parte separada!');
+    }, true);
+
+      // ===== MESA 1: peças soltas | MESA 2: peça principal =====
+    organizarMesas = function () {
+      if (!parts.length) return;
+      mostrar(null);
+      const margem = +document.getElementById('printer-margin').value || 5;
+      const gap = Math.max(10, +document.getElementById('model-gap').value || 10);
+      const W = bedSize.x - margem * 2, D = bedSize.z - margem * 2;
+      const itens = parts.map(p => {
+        p.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(p);
+        return { p, b, s: b.getSize(new THREE.Vector3()) };
+      });
+      const volume = i => i.s.x * i.s.y * i.s.z;
+      const maior = itens.reduce((a, b) => volume(b) > volume(a) ? b : a);
+
+      // Peças soltas em fileiras, abrindo outra mesa quando encher
+      const mesas = [];
+      let x = 0, z = 0, linha = 0, atual = null;
+      itens.filter(i => i !== maior).sort((a, b) => b.s.z - a.s.z).forEach(it => {
+        if (atual && x + it.s.x > W) { x = 0; z += linha + gap; linha = 0; }
+        if (!atual || z + it.s.z > D) { atual = []; mesas.push(atual); x = z = linha = 0; }
+        atual.push({ it, x, z });
+        x += it.s.x + gap; linha = Math.max(linha, it.s.z);
+      });
+      mesas.push([{ it: maior, x: 0, z: 0 }]);
+
+      extraPlatesGroup.clear(); bedGroup.visible = false;
+      mesas.forEach((m, i) => {
+        const px = i * (bedSize.x + 60);
+        extraPlatesGroup.add(makePlateGroup(px, 0));
+        const usoX = Math.max(...m.map(o => o.x + o.it.s.x));
+        const usoZ = Math.max(...m.map(o => o.z + o.it.s.z));
+        m.forEach(({ it, x, z }) => {
+          const destino = new THREE.Vector3(px - usoX / 2 + x, 0, z - usoZ / 2);
+          it.p.position.add(destino.sub(it.b.min));
+          it.p.updateMatrixWorld(true);
+          it.p.userData.origPos = it.p.position.clone();
+        });
+      });
+      fitAll(); pushHistory();
+      const fora = itens.some(i => i.s.x > bedSize.x || i.s.z > bedSize.z || i.s.y > bedSize.y);
+      toast(fora ? 'Há peça maior que a impressora.' : `${mesas.length} mesa(s) organizada(s).`);
+    };
+    document.getElementById('btn-fit-printer').onclick = organizarMesas;
+    document.getElementById('btn-arrange').onclick = organizarMesas;
+
+ // ===== DIVIDIR POR COR (selecionar partes + tampa + conector) =====
+    let selecionando = false, alvo = null;
+    const escolhidas = new Set(); // faces selecionadas
+    const destaque = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({
+      color: 0xff7a1a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthTest: false }));
+    destaque.renderOrder = 90; destaque.frustumCulled = false; scene.add(destaque);
+
+    const criarBotao = texto => {
+      const b = document.createElement('button');
+      b.className = 'ftool'; b.textContent = texto;
+      document.getElementById('plate-nav').before(b); return b;
+    };
+    const btnSel = criarBotao('Selecionar partes'), btnDiv = criarBotao('Dividir (Espaço)');
+
+    function transparencia(m, v) {
+      m.material.transparent = v; m.material.opacity = v ? 0.35 : 1;
+      m.material.depthWrite = !v; m.material.needsUpdate = true;
+    }
+    function limpar() {
+      if (alvo) transparencia(alvo, false);
+      alvo = null; escolhidas.clear(); destaque.geometry.dispose(); destaque.geometry = new THREE.BufferGeometry();
+    }
+    btnSel.onclick = () => {
+      selecionando = !selecionando; btnSel.classList.toggle('active', selecionando);
+      desmembrando = false; botao.classList.remove('active'); contorno.visible = false;
+      brushCursor.visible = false; transformCtrl.detach(); limpar();
+      if (selecionando) toast('Toque nas partes (cabelo, calça...). Toque de novo para desmarcar.');
+    };
+
+    window.addEventListener('pointerdown', e => {
+      if (!selecionando || e.button !== 0 || e.target !== renderer.domElement) return;
+      const hit = getHit(e); if (!hit) return;
+      e.stopPropagation(); transformCtrl.detach();
+      if (alvo !== hit.object) { limpar(); alvo = hit.object; transparencia(alvo, true); }
+      const { vistos } = regiao(alvo, hit.faceIndex);
+      const tirar = escolhidas.has(hit.faceIndex);
+      vistos.forEach(f => tirar ? escolhidas.delete(f) : escolhidas.add(f));
+      const src = alvo.geometry.attributes.position, pts = [];
+      escolhidas.forEach(f => { for (let k = 0; k < 3; k++)
+        pts.push(new THREE.Vector3().fromBufferAttribute(src, f*3+k).applyMatrix4(alvo.matrixWorld)); });
+      destaque.geometry.dispose(); destaque.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+    }, true);
+
+    // Fecha os contornos abertos e devolve centro, direção e raio de cada um
+    function tampar(pos, col) {
+      const chave = i => `${pos[i].toFixed(2)},${pos[i+1].toFixed(2)},${pos[i+2].toFixed(2)}`;
+      const arestas = new Map();
+      for (let i = 0; i < pos.length; i += 9) for (let k = 0; k < 3; k++) {
+        const a = i + k*3, b = i + ((k+1) % 3)*3, ka = chave(a), kb = chave(b);
+        if (arestas.has(`${kb}|${ka}`)) arestas.delete(`${kb}|${ka}`);
+        else arestas.set(`${ka}|${kb}`, { a, b, ka, kb });
+      }
+      const pai = new Map();
+      const raiz = k => { while (pai.has(k) && pai.get(k) !== k) k = pai.get(k); return k; };
+      arestas.forEach(({ ka, kb }) => { const x = raiz(ka), y = raiz(kb); pai.set(x, y); if (!pai.has(y)) pai.set(y, y); });
+      const lacos = new Map();
+      arestas.forEach(ar => { const r = raiz(ar.ka); if (!lacos.has(r)) lacos.set(r, []); lacos.get(r).push(ar); });
+
+      const info = [], v = i => new THREE.Vector3(pos[i], pos[i+1], pos[i+2]);
+      lacos.forEach(laco => {
+        const c = new THREE.Vector3();
+        laco.forEach(({ a }) => c.add(v(a))); c.divideScalar(laco.length);
+        const area = new THREE.Vector3(); let raio = 0;
+        laco.forEach(({ a, b }) => {
+          area.add(v(a).sub(c).cross(v(b).sub(c)).multiplyScalar(0.5));
+          raio += v(a).distanceTo(c) / laco.length;
+        });
+        if (area.length() < 1) return; // fresta sem área
+        const cor = [col[laco[0].a], col[laco[0].a+1], col[laco[0].a+2]];
+        laco.forEach(({ a, b }) => {
+          pos.push(pos[b], pos[b+1], pos[b+2], pos[a], pos[a+1], pos[a+2], c.x, c.y, c.z);
+          col.push(...cor, ...cor, ...cor);
+        });
+        info.push({ c, n: area.normalize().negate(), raio });
+      });
+      return info;
+    }
+
+    function dividirSelecao() {
+      if (!alvo || !escolhidas.size) return toast('Selecione ao menos uma parte.');
+      const m = alvo, total = m.geometry.attributes.position.count / 3;
+      if (escolhidas.size === total) return toast('Deixe pelo menos uma parte sem selecionar.');
+      m.updateMatrixWorld(true);
+      const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
+      const lado = dentro => {
+        const pos = [], col = [];
+        for (let f = 0; f < total; f++) if (escolhidas.has(f) === dentro) for (let i = f*9; i < f*9+9; i++) {
+          pos.push(g.attributes.position.array[i]); col.push(g.attributes.color.array[i]);
+        }
+        const cortes = tampar(pos, col), geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+        return { geo, cortes };
+      };
+      const sel = lado(true), resto = lado(false);
+      const i = [...escolhidas][0] * 9, c = g.attributes.color.array;
+      const cor = '#' + new THREE.Color(c[i], c[i+1], c[i+2]).getHexString();
+      limpar();
+      const nova = createPart(sel.geo, `${m.userData.name} (parte)`, cor);
+      nova.userData.lote = m.userData.lote;
+      m.geometry.dispose(); m.geometry = createPart(resto.geo, '', m.userData.color).geometry;
+      m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); m.updateMatrixWorld(true);
+      addPart(nova, false);
+
+      // Um conector no centro de cada face cortada
+      const campo = document.getElementById('conn-dia'), diametro = +campo.value || 8;
+      let feitos = 0;
+      sel.cortes.forEach(({ c, n, raio }) => {
+        const d = Math.min(diametro, raio * 0.8);
+        if (d < 2.5) return; // pequeno demais para um pino
+        campo.value = d;
+        try { encaixar(nova, c, n, true); encaixar(m, c, n.clone().negate(), false); feitos++; }
+        catch (err) { console.warn('[Love3D] Conector ignorado:', err); }
+      });
+      campo.value = diametro;
+      pushHistory(); renderParts(); toast(`Parte separada, ${feitos} conector(es).`);
+    }
+    btnDiv.onclick = dividirSelecao;
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Space' && selecionando) { e.preventDefault(); dividirSelecao(); }
+    });
+
+
+
+    const up = document.getElementById('upload-box');
+    up.onclick = () => document.getElementById('file-input').click();
+    document.getElementById('file-input').onchange = e => { if (e.target.files[0]) importFile(e.target.files[0]); e.target.value = ''; };
+    up.ondragover = e => e.preventDefault();
+    up.ondrop = e => { e.preventDefault(); if (e.dataTransfer.files[0]) importFile(e.dataTransfer.files[0]); };
+
+    function dl(blob, name) { const u=URL.createObjectURL(blob), a=document.createElement('a'); a.href=u; a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(u),1000); }
+    document.getElementById('btn-export-stl').onclick = () => {
+      const grp = new THREE.Group();
+      parts.filter(p => p.visible).forEach(p => { const c = p.clone(); c.rotation.x = Math.PI/2; grp.add(c); });
+      dl(new Blob([new STLExporter().parse(grp, { binary: true })], { type: 'application/octet-stream' }), 'love3d.stl');
+      toast('STL exportado!');
+    };
+    document.getElementById('btn-export-3mf').onclick = async () => {
+      const zip = new JSZip();
+      zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>`);
+      zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>`);
+      let bm = '', objs = '', bld = '';
+      parts.filter(p => p.visible).forEach((p, i) => {
+        p.updateMatrixWorld(true); bm += `<base name="${p.userData.name}" displaycolor="${p.userData.color.toUpperCase()}FF"/>`;
+        const pos = p.geometry.attributes.position, vt = new THREE.Vector3(); let vx = '', tx = '';
+        for (let k = 0; k < pos.count; k++) { vt.fromBufferAttribute(pos, k).applyMatrix4(p.matrixWorld); vx += `<vertex x="${vt.x.toFixed(4)}" y="${(-vt.z).toFixed(4)}" z="${vt.y.toFixed(4)}"/>`; }
+        for (let k = 0; k < pos.count; k += 3) tx += `<triangle v1="${k}" v2="${k+1}" v3="${k+2}"/>`;
+        objs += `<object id="${i+2}" name="${p.userData.name}" type="model" pid="1" pindex="${i}"><mesh><vertices>${vx}</vertices><triangles>${tx}</triangles></mesh></object>`;
+        bld += `<item objectid="${i+2}"/>`;
+      });
+      zip.file('3D/3dmodel.model', `<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><basematerials id="1">${bm}</basematerials>${objs}</resources><build>${bld}</build></model>`);
+      dl(await zip.generateAsync({ type: 'blob' }), 'love3d.3mf');
+      toast('3MF exportado!');
+    };
+
+    function loadDemo() {
+      clearScene();
+      document.getElementById('file-info').textContent = 'Arraste ou clique aqui';
+      document.getElementById('file-size-label').textContent = 'Modelo demo';
+      const b1 = new THREE.CylinderGeometry(38, 42, 6, 64); b1.translate(0, 3, 0);
+      const b2 = new THREE.CylinderGeometry(28, 36, 4, 64); b2.translate(0, 8, 0);
+      const base = createPart(cleanAndMerge([b1, b2]), 'Base — Pedestal', '#1e293b');
+      const r1 = new THREE.TorusGeometry(38, 3.2, 28, 96); r1.rotateX(0.18); r1.translate(0, 48, 0);
+      const ring1 = createPart(r1, 'Anel Externo', '#334155');
+      const r2 = new THREE.TorusGeometry(29, 2.8, 28, 96); r2.rotateY(Math.PI/2); r2.rotateZ(0.38); r2.translate(0, 48, 0);
+      const ring2 = createPart(r2, 'Anel Médio', '#f97316');
+      const r3 = new THREE.TorusGeometry(20, 2.4, 24, 80); r3.rotateX(Math.PI/2 - 0.35); r3.rotateZ(0.25); r3.translate(0, 48, 0);
+      const ring3 = createPart(r3, 'Anel Interno', '#0ea5e9');
+      const kn = new THREE.TorusKnotGeometry(9.5, 2.6, 160, 24, 2, 3); kn.translate(0, 48, 0);
+      const core = createPart(kn, 'Núcleo Toróide', '#f59e0b');
+      [base, ring1, ring2, ring3, core].forEach(m => { m.userData.origPos = m.position.clone(); addPart(m, false); });
+      hasDemo = true; selectPart(core); fitAll(); pushHistory();
+    }
+    document.getElementById('btn-demo').onclick = loadDemo;
+    document.getElementById('btn-reset-model').onclick = loadDemo;
+
+    window.onresize = () => {
+      camera.aspect = wrap.clientWidth / wrap.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    };
+    (function loop() {
+      requestAnimationFrame(loop);
+      orbit.update();
+      if (selectionBox) selectionBox.update();
+      renderer.render(scene, camera);
+    })();
+    loadDemo();
+  </script>
+</body>
+</html>

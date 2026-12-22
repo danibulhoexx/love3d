@@ -1,0 +1,8 @@
+{
+  "name": "love3d",
+  "version": "5.0.0",
+  "description": "LOVE3D — Studio 3D Completo",
+  "scripts": {
+    "dev": "npx --yes serve ."
+  }
+}
