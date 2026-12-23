@@ -930,8 +930,12 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('btn-theme').textContent = dark ? '☀' : '☾';
       rebuildBed();
     }
-    applyTheme(true);
-    document.getElementById('btn-theme').onclick = () => applyTheme(!isDark);
+    let temaSalvo; try { temaSalvo = localStorage.getItem('love3d-tema'); } catch {}
+    applyTheme(temaSalvo === 'escuro');
+    document.getElementById('btn-theme').onclick = () => {
+      applyTheme(!isDark);
+      try { localStorage.setItem('love3d-tema', isDark ? 'escuro' : 'claro'); } catch {}
+    };
 
     const brushCursor = new THREE.Mesh(
       new THREE.RingGeometry(0.86, 1.0, 36),
@@ -2402,6 +2406,22 @@ const importBase = importFile;
     }, true);
 
     // Fecha os contornos abertos e devolve centro, direção e raio de cada um
+    function fecharContorno(pos, col, laco, n, cor) {
+      const prox = new Map(laco.map(ar => [ar.ka, ar])), ordem = [];
+      for (let ar = laco[0]; ar && ordem.length < laco.length; ar = prox.get(ar.kb)) { ordem.push(ar); if (ar.kb === laco[0].ka) break; }
+      if (ordem.length !== laco.length || ordem[ordem.length - 1].kb !== laco[0].ka) return false;
+      const p3 = ordem.map(ar => new THREE.Vector3(pos[ar.a], pos[ar.a+1], pos[ar.a+2]));
+      const q = new THREE.Quaternion().setFromUnitVectors(n, new THREE.Vector3(0, 0, 1));
+      const p2 = p3.map(v => { const r = v.clone().applyQuaternion(q); return new THREE.Vector2(r.x, r.y); });
+      const tris = THREE.ShapeUtils.triangulateShape(p2, []);
+      if (tris.length !== p3.length - 2) return false;
+      tris.forEach(([i, j, k]) => {
+        if (THREE.ShapeUtils.area([p2[i], p2[j], p2[k]]) > 0) [j, k] = [k, j];
+        [i, j, k].forEach(x => { pos.push(p3[x].x, p3[x].y, p3[x].z); col.push(...cor); });
+      });
+      return true;
+    }
+
     function tampar(pos, col) {
       const chave = i => `${pos[i].toFixed(2)},${pos[i+1].toFixed(2)},${pos[i+2].toFixed(2)}`;
       const arestas = new Map();
@@ -2427,7 +2447,8 @@ const importBase = importFile;
         });
         if (area.length() < 0.2) return; // fresta sem área
         const cor = [col[laco[0].a], col[laco[0].a+1], col[laco[0].a+2]];
-        laco.forEach(({ a, b }) => {
+        const n = area.clone().normalize();
+        if (!fecharContorno(pos, col, laco, n, cor)) laco.forEach(({ a, b }) => {
           pos.push(pos[b], pos[b+1], pos[b+2], pos[a], pos[a+1], pos[a+2], c.x, c.y, c.z);
           col.push(...cor, ...cor, ...cor);
         });
@@ -2509,8 +2530,15 @@ const importBase = importFile;
       parts.filter(p => p.visible).forEach((p, i) => {
         p.updateMatrixWorld(true); bm += `<base name="${p.userData.name}" displaycolor="${p.userData.color.toUpperCase()}FF"/>`;
         const pos = p.geometry.attributes.position, vt = new THREE.Vector3(); let vx = '', tx = '';
-        for (let k = 0; k < pos.count; k++) { vt.fromBufferAttribute(pos, k).applyMatrix4(p.matrixWorld); vx += `<vertex x="${vt.x.toFixed(4)}" y="${(-vt.z).toFixed(4)}" z="${vt.y.toFixed(4)}"/>`; }
-        for (let k = 0; k < pos.count; k += 3) tx += `<triangle v1="${k}" v2="${k+1}" v3="${k+2}"/>`;
+        const vistos = new Map(), id = [];
+        for (let k = 0; k < pos.count; k++) {
+          vt.fromBufferAttribute(pos, k).applyMatrix4(p.matrixWorld);
+          const x = vt.x.toFixed(4), y = (-vt.z).toFixed(4), z = vt.y.toFixed(4), ch = `${x},${y},${z}`;
+          if (!vistos.has(ch)) { vistos.set(ch, vistos.size); vx += `<vertex x="${x}" y="${y}" z="${z}"/>`; }
+          id.push(vistos.get(ch));
+        }
+        for (let k = 0; k < pos.count; k += 3)
+          if (id[k] !== id[k+1] && id[k+1] !== id[k+2] && id[k] !== id[k+2]) tx += `<triangle v1="${id[k]}" v2="${id[k+1]}" v3="${id[k+2]}"/>`;
         objs += `<object id="${i+2}" name="${p.userData.name}" type="model" pid="1" pindex="${i}"><mesh><vertices>${vx}</vertices><triangles>${tx}</triangles></mesh></object>`;
         bld += `<item objectid="${i+2}"/>`;
       });
@@ -2551,6 +2579,100 @@ const importBase = importFile;
       botoesGizmo.forEach(b => b.classList.toggle('primary', b.dataset.gizmo === transformCtrl.mode)));
     document.getElementById('btn-panel').onclick = () => document.body.classList.toggle('panel-open');
     document.querySelectorAll('.rail-btn').forEach(b => b.addEventListener('click', () => document.body.classList.add('panel-open')));
+    const fantasma = new THREE.Mesh(new THREE.BufferGeometry(),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.55, depthTest: false }));
+    fantasma.visible = false; fantasma.renderOrder = 95; scene.add(fantasma);
+    renderer.domElement.addEventListener('pointermove', e => {
+      const hit = activeSection === 'connectors' && connLocMode === 'click' && !e.buttons && getHit(e);
+      fantasma.visible = !!hit; if (!hit) return;
+      const { forma, r, tol } = medidas();
+      const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
+      fantasma.geometry.dispose(); fantasma.geometry = makePinGeo(forma, r - tol / 2, r * 1.6);
+      fantasma.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+      fantasma.position.copy(hit.point).addScaledVector(n, r * 0.8);
+    });
+
+    function serializar() {
+      return parts.map(p => ({
+        nome: p.userData.name, cor: p.userData.color, lote: p.userData.lote, visivel: p.visible,
+        pos: Array.from(p.geometry.attributes.position.array), cores: Array.from(p.geometry.attributes.color.array),
+        t: [p.position.toArray(), p.quaternion.toArray(), p.scale.toArray()]
+      }));
+    }
+    function restaurar(dados) {
+      clearScene();
+      dados.forEach(d => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(d.pos, 3));
+        g.setAttribute('color', new THREE.Float32BufferAttribute(d.cores, 3));
+        const m = createPart(g, d.nome, d.cor);
+        m.position.fromArray(d.t[0]); m.quaternion.fromArray(d.t[1]); m.scale.fromArray(d.t[2]);
+        m.visible = d.visivel; m.userData.lote = d.lote; m.userData.origPos = m.position.clone();
+        addPart(m, false);
+      });
+      fitAll(); pushHistory();
+    }
+
+    const botaoTopo = (texto, acao) => {
+      const b = document.createElement('button'); b.className = 'btn-top'; b.textContent = texto; b.onclick = acao;
+      document.getElementById('btn-export-stl').before(b);
+    };
+    botaoTopo('Salvar projeto', async () => {
+      const zip = new JSZip();
+      zip.file('projeto.json', JSON.stringify(serializar()));
+      dl(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), 'projeto.love3d');
+    });
+    const escolher = Object.assign(document.createElement('input'), { type: 'file', accept: '.love3d' });
+    escolher.onchange = async () => {
+      try {
+        const zip = await JSZip.loadAsync(escolher.files[0]);
+        const dados = JSON.parse(await zip.file('projeto.json').async('string'));
+        restaurar(dados); toast('Projeto aberto.');
+      } catch (err) { console.error(err); toast('Não consegui abrir esse projeto.'); }
+      escolher.value = '';
+    };
+    botaoTopo('Abrir projeto', () => escolher.click());
+
+    function problemas() {
+      const avisos = [];
+      parts.filter(p => p.visible).forEach(p => {
+        p.updateMatrixWorld(true);
+        const t = new THREE.Box3().setFromObject(p).getSize(new THREE.Vector3());
+        if (t.x > bedSize.x || t.z > bedSize.z || t.y > bedSize.y) avisos.push(`${p.userData.name}: maior que a impressora`);
+        if (Math.min(t.x, t.y, t.z) < 0.8) avisos.push(`${p.userData.name}: fina demais`);
+        const pos = p.geometry.attributes.position, v = new THREE.Vector3(), arestas = new Map();
+        const k = i => { v.fromBufferAttribute(pos, i); return `${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`; };
+        for (let i = 0; i < pos.count; i += 3) {
+          const c = [k(i), k(i+1), k(i+2)];
+          for (let j = 0; j < 3; j++) { const a = [c[j], c[(j+1)%3]].sort().join('|'); arestas.set(a, (arestas.get(a) || 0) + 1); }
+        }
+        if ([...arestas.values()].some(n => n === 1)) avisos.push(`${p.userData.name}: malha aberta`);
+      });
+      return avisos;
+    }
+
+    // Aviso de "Processando" e verificação antes de exportar
+    const espera = document.createElement('div');
+    espera.textContent = 'Processando…';
+    espera.style.cssText = 'position:fixed;inset:0;display:none;place-items:center;background:rgba(3,6,13,.55);color:#fff;font-size:18px;z-index:99';
+    document.body.appendChild(espera);
+    let liberado = false;
+    window.addEventListener('click', e => {
+      const b = e.target.closest?.('#btn-exec-cut,#btn-apply-conn,#btn-export-3mf,#btn-export-stl');
+      if (!b || liberado) return;
+      e.stopImmediatePropagation(); espera.style.display = 'grid';
+      setTimeout(() => {
+        let seguir = true;
+        try {
+          if (b.id.startsWith('btn-export')) {
+            const a = problemas();
+            if (a.length) seguir = confirm(`Atenção:\n${a.slice(0, 10).join('\n')}\n\nExportar mesmo assim?`);
+          }
+          if (seguir) { liberado = true; b.click(); }
+        } finally { liberado = false; espera.style.display = 'none'; }
+      }, 40);
+    }, true);
+
     window.onresize = () => {
       camera.aspect = wrap.clientWidth / wrap.clientHeight;
       camera.updateProjectionMatrix();
@@ -2563,6 +2685,52 @@ const importBase = importFile;
       renderer.render(scene, camera);
     })();
     loadDemo();
+  
+    // abre em "Dividir"
+    document.querySelector('.rail-btn[data-section="split"]').click();
+    document.body.classList.remove('panel-open');
+
+    // Salvamento automático neste navegador
+    const banco = new Promise((ok, erro) => {
+      const req = indexedDB.open('love3d', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('auto');
+      req.onsuccess = () => ok(req.result); req.onerror = () => erro(req.error);
+    });
+    const guardar = async (modo, acao) => {
+      const db = await banco;
+      return new Promise((ok, erro) => {
+        const tx = db.transaction('auto', modo), req = acao(tx.objectStore('auto'));
+        tx.oncomplete = () => ok(req.result); tx.onerror = tx.onabort = () => erro(tx.error);
+      });
+    };
+    const assinatura = () => parts.map(p => [p.geometry.uuid, p.geometry.attributes.color.version, p.userData.name,
+      p.userData.color, p.visible, p.position.toArray(), p.quaternion.toArray(), p.scale.toArray()].join()).join(';');
+    let ultimoSalvo = assinatura(), perguntando = true, avisou = false;
+    async function autoSalvar() {
+      const atual = assinatura();
+      if (perguntando || atual === ultimoSalvo) return;
+      try { await guardar('readwrite', o => o.put(serializar(), 'ultimo')); ultimoSalvo = atual; }
+      catch (err) { console.error(err); if (!avisou) toast('Não consegui salvar automaticamente. Use "Salvar projeto".'); avisou = true; }
+    }
+    setInterval(autoSalvar, 4000);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) autoSalvar(); });
+
+    guardar('readonly', o => o.get('ultimo')).then(dados => {
+      if (!dados?.length) { perguntando = false; return; }
+      const caixa = document.createElement('div');
+      caixa.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;background:rgba(3,6,13,.45);z-index:100;padding:16px';
+      caixa.innerHTML = `<div style="background:var(--solid);color:var(--text);padding:22px;border-radius:12px;width:min(340px,100%);display:grid;gap:10px">
+        <strong style="font-size:16px">Você tem um trabalho salvo</strong>
+        <button class="btn primary" data-r="sim">Continuar de onde parei</button>
+        <button class="btn soft" data-r="nao">Começar do zero</button></div>`;
+      caixa.onclick = e => {
+        const r = e.target.dataset.r; if (!r) return;
+        if (r === 'sim') restaurar(dados);
+        else guardar('readwrite', o => o.delete('ultimo')).catch(console.error);
+        ultimoSalvo = assinatura(); perguntando = false; caixa.remove();
+      };
+      document.body.appendChild(caixa);
+    }).catch(err => { console.error(err); perguntando = false; });
   </script>
 </body>
 </html>
